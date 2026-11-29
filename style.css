@@ -1,3 +1,16 @@
+/* =====================================================================
+   Пиксельная Ферма: стили. Один файл, три раскладки:
+   1) компьютер и планшет (по умолчанию)
+   2) телефон стоя (узкий экран)
+   3) телефон лёжа (низкий широкий экран): панель семян справа
+   ===================================================================== */
+
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -11,6 +24,8 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
   background-color: #6eb767;
   font-family: 'Press Start 2P', monospace, sans-serif;
   color: #3d2b1f;
@@ -29,59 +44,43 @@ html, body {
   background-color: #72be6b;
 }
 
-/* ВЕРХНЯЯ ПАНЕЛЬ */
+/* ---------- ВЕРХНЯЯ ПАНЕЛЬ ---------- */
 .hud-top {
   position: absolute;
-  top: 16px;
-  left: 16px;
-  right: 16px;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
   display: flex;
-  gap: 10px;
-  align-items: center;
+  gap: 14px;
+  align-items: stretch; /* все блоки в ряд одной высоты */
   z-index: 20;
   flex-wrap: wrap;
 }
 
+/* На компьютере строки «растворяются», и всё идёт в один ряд */
+.hud-row { display: contents; }
+
 .hud-box {
   background: #fff8e7;
   border: 4px solid #7d5233;
-  box-shadow: inset -4px -4px 0px #e6d3af, inset 4px 4px 0px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
-  padding: 10px 14px;
+  box-shadow: inset -4px -4px 0 #e6d3af, inset 4px 4px 0 #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
+  padding: 12px 20px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-size: 11px;
 }
 
-.hud-label {
-  color: #8c6239;
-  font-weight: bold;
-}
-
-.hud-value {
-  font-size: 14px;
-  font-weight: bold;
-}
-
+.hud-label { color: #8c6239; font-weight: bold; font-size: 20px; }
+.hud-value { font-size: 24px; font-weight: bold; white-space: nowrap; }
 .hud-value.yellow { color: #d48b00; }
 .hud-value.green { color: #27ae60; }
 
-/* Уровень и опыт */
-.level-box { gap: 8px; }
+.level-box { gap: 12px; }
+.level-box .hud-label { font-size: 16px; white-space: nowrap; }
 
-.xp-bar {
-  width: 70px;
-  height: 10px;
-  background: #3d2b1f;
-  border: 2px solid #3d2b1f;
-}
-
-#xpFill {
-  height: 100%;
-  width: 0%;
-  background: #7bed9f;
-  transition: width 0.3s;
-}
+.xp-bar { width: 130px; height: 16px; background: #3d2b1f; border: 2px solid #3d2b1f; }
+#xpFill { height: 100%; width: 0%; background: #7bed9f; transition: width 0.3s; }
 
 .pixel-btn {
   font-family: 'Press Start 2P', monospace, sans-serif;
@@ -91,19 +90,56 @@ html, body {
   font-size: 11px;
   transition: transform 0.05s;
 }
-
-.pixel-btn:active {
-  transform: translate(2px, 2px);
-}
+.pixel-btn:active { transform: translate(2px, 2px); }
 
 .sell-btn {
   background: #ffb703;
   color: #4a2800;
-  box-shadow: inset -4px -4px 0px #d48b00, inset 4px 4px 0px #ffea9f, 0 4px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: inset -4px -4px 0 #d48b00, inset 4px 4px 0 #ffea9f, 0 4px 8px rgba(0, 0, 0, 0.15);
   margin-left: auto;
+  font-size: 18px;
+  padding: 18px 28px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* ПОЛЕ */
+.shop-btn {
+  background: #fff8e7;
+  color: #4a2800;
+  box-shadow: inset -4px -4px 0 #e6d3af, inset 4px 4px 0 #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
+  font-size: 28px;
+  padding: 10px 20px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shop-btn.alert { background: #ffe08a; animation: shopPulse 0.9s infinite alternate; }
+
+@keyframes shopPulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+
+/* ---------- ЗАДАНИЕ ---------- */
+.quest-box {
+  flex: 1 1 100%;
+  background: #fff8e7;
+  border: 4px solid #7d5233;
+  box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
+  padding: 8px 12px;
+}
+.quest-top { display: flex; justify-content: space-between; gap: 8px; font-size: 9px; margin-bottom: 6px; }
+.quest-text { color: #4a3525; min-width: 0; }
+.quest-reward { color: #d48b00; white-space: nowrap; }
+.quest-bottom { display: flex; align-items: center; gap: 8px; }
+.quest-bar { flex: 1; height: 10px; background: #3d2b1f; border: 2px solid #3d2b1f; }
+#questFill { height: 100%; width: 0%; background: #ffb703; transition: width 0.3s; }
+.quest-count { font-size: 8px; color: #8c6239; white-space: nowrap; }
+
+.hud-box.bump { animation: bump 0.22s; }
+@keyframes bump { 50% { transform: scale(1.18); } }
+
+/* ---------- ПОЛЕ ---------- */
 #viewport {
   flex: 1;
   width: 100%;
@@ -118,15 +154,18 @@ html, body {
   display: block;
   image-rendering: pixelated;
   image-rendering: -moz-crisp-edges;
-  touch-action: none;
   image-rendering: crisp-edges;
+  touch-action: none;
   cursor: crosshair;
 }
 
-/* НИЖНЯЯ ПАНЕЛЬ */
+/* Значки на кнопках (рисуются пикселями, всегда по центру) */
+.btn-ico { width: 1.15em; height: 1.15em; display: block; image-rendering: pixelated; pointer-events: none; }
+
+/* ---------- НИЖНЯЯ ПАНЕЛЬ ---------- */
 .hud-bottom {
   position: absolute;
-  bottom: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
   left: 16px;
   right: 16px;
   display: flex;
@@ -140,7 +179,7 @@ html, body {
 .hint-box {
   background: rgba(255, 248, 231, 0.95);
   border: 4px solid #7d5233;
-  box-shadow: inset -3px -3px 0px #e6d3af, inset 3px 3px 0px #ffffff, 0 4px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 4px 10px rgba(0, 0, 0, 0.15);
   padding: 10px 18px;
   font-size: 10px;
   line-height: 1.6;
@@ -149,23 +188,30 @@ html, body {
   max-width: 650px;
 }
 
-/* ПАНЕЛЬ СЕМЯН */
+.place-banner { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+.cancel-btn { background: #ff6b6b; color: #ffffff; padding: 8px 12px; font-size: 9px; white-space: nowrap; }
+
+/* ---------- ПАНЕЛЬ СЕМЯН ---------- */
 .seed-bar {
   display: flex;
-  gap: 8px;
-  width: 100%;
-  max-width: 560px;
+  gap: 10px;
+  width: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-top: 8px;
   pointer-events: auto;
 }
+.seed-bar::-webkit-scrollbar { display: none; }
 
 .seed-btn {
-  flex: 1 1 0;
+  flex: 0 0 104px;
   min-width: 0;
   font-family: 'Press Start 2P', monospace, sans-serif;
   background: #fff8e7;
   border: 4px solid #7d5233;
-  box-shadow: inset -3px -3px 0px #e6d3af, inset 3px 3px 0px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
-  padding: 8px 2px;
+  box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
+  padding: 12px 2px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -174,63 +220,38 @@ html, body {
   transition: transform 0.08s;
 }
 
-.seed-icon { font-size: 26px; line-height: 1; }
-
-.seed-info {
-  font-size: 8px;
-  color: #d48b00;
-  white-space: nowrap;
+.seed-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 68px;
+  line-height: 1;
+  flex-shrink: 0;
+  font-size: 44px;
 }
+.seed-img { width: 58px; height: 58px; image-rendering: pixelated; display: block; }
+.seed-info { font-size: 12px; color: #d48b00; white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
 
-.seed-btn.selected {
-  background: #fff3b0;
-  border-color: #d48b00;
-  transform: translateY(-6px);
-}
-
+.seed-btn.selected { background: #fff3b0; border-color: #d48b00; transform: translateY(-6px); }
 .seed-btn.poor .seed-info { color: #e03131; }
-
-.seed-btn.locked {
-  background: #c9b99a;
-  cursor: not-allowed;
-}
-
+.seed-btn.locked { background: #c9b99a; cursor: not-allowed; }
 .seed-btn.locked .seed-icon { filter: grayscale(1); opacity: 0.45; }
 .seed-btn.locked .seed-info { color: #6b5a44; }
+.seed-btn.premium { border-color: #d4a017; }
+.seed-btn.special { border-color: #6fa8dc; }
 
-/* ТЕЛЕФОНЫ */
-@media (max-width: 600px) {
-  .hud-top { top: 10px; left: 10px; right: 10px; gap: 6px; }
-  .hud-box { padding: 7px 8px; gap: 6px; font-size: 9px; }
-  .hud-value { font-size: 11px; }
-  .xp-bar { width: 44px; }
-  .pixel-btn { padding: 8px 10px; font-size: 9px; }
-  .hud-bottom { bottom: 10px; left: 10px; right: 10px; gap: 8px; }
-  .hint-box { font-size: 8px; padding: 8px 10px; }
-  .seed-bar { gap: 4px; }
-  .seed-btn { padding: 6px 0; border-width: 3px; }
-  .seed-icon { font-size: 20px; }
-  .seed-info { font-size: 7px; }
+.seed-btn[data-crop="phoenix"]:not(.locked) { animation: phoenixGlow 1.2s infinite alternate; }
+@keyframes phoenixGlow {
+  from { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 4px #ff7a1a; }
+  to { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 16px #ffd23f; }
+}
+.seed-btn[data-crop="star"]:not(.locked) { animation: starGlow 1.4s infinite alternate; }
+@keyframes starGlow {
+  from { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 4px #6f45d9; }
+  to { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 16px #b79bff; }
 }
 
-/* ---------- ЭТАП 3: МАГАЗИН УЛУЧШЕНИЙ ---------- */
-.shop-btn {
-  background: #fff8e7;
-  color: #4a2800;
-  box-shadow: inset -4px -4px 0px #e6d3af, inset 4px 4px 0px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
-  font-size: 14px;
-}
-
-.shop-btn.alert {
-  background: #ffe08a;
-  animation: shopPulse 0.9s infinite alternate;
-}
-
-@keyframes shopPulse {
-  from { transform: scale(1); }
-  to { transform: scale(1.12); }
-}
-
+/* ---------- ОКНА ---------- */
 .modal {
   position: fixed;
   inset: 0;
@@ -241,36 +262,24 @@ html, body {
   z-index: 40;
   padding: 12px;
 }
-
 .modal.hidden { display: none; }
 
 .modal-card {
   width: 100%;
   max-width: 520px;
-  max-height: 90%;
+  max-height: 92%;
   overflow-y: auto;
   background: #fff8e7;
   border: 4px solid #7d5233;
-  box-shadow: inset -4px -4px 0px #e6d3af, inset 4px 4px 0px #ffffff, 0 8px 20px rgba(0, 0, 0, 0.3);
+  box-shadow: inset -4px -4px 0 #e6d3af, inset 4px 4px 0 #ffffff, 0 8px 20px rgba(0, 0, 0, 0.3);
   padding: 14px;
 }
 
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .modal-title { font-size: 13px; color: #8c6239; }
+.close-btn { background: #ff6b6b; color: #ffffff; padding: 6px 10px; font-size: 12px; }
 
-.close-btn {
-  background: #ff6b6b;
-  color: #ffffff;
-  padding: 6px 10px;
-  font-size: 12px;
-}
-
+/* Магазин */
 .up-card {
   display: flex;
   align-items: center;
@@ -280,154 +289,20 @@ html, body {
   padding: 10px;
   margin-bottom: 10px;
 }
-
 .up-icon { font-size: 30px; line-height: 1; }
 .up-body { flex: 1; min-width: 0; }
 .up-name { font-size: 10px; color: #4a3525; margin-bottom: 6px; }
 .up-desc { font-size: 8px; color: #8c6239; line-height: 1.5; margin-bottom: 6px; }
 .up-lvl { font-size: 8px; color: #4a3525; margin-bottom: 4px; }
 .up-effect { font-size: 8px; color: #27ae60; }
-
-.up-buy {
-  background: #d9d2c3;
-  color: #6b5a44;
-  padding: 10px 8px;
-  font-size: 9px;
-  min-width: 78px;
-}
-
-.up-buy.can {
-  background: #2ed573;
-  color: #ffffff;
-}
-
+.up-buy { background: #d9d2c3; color: #6b5a44; padding: 10px 8px; font-size: 9px; min-width: 78px; }
+.up-buy.can { background: #2ed573; color: #ffffff; }
 .up-buy:disabled { cursor: default; opacity: 0.8; }
-
-@media (max-width: 600px) {
-  .shop-btn { padding: 8px 10px; font-size: 12px; }
-  .up-name { font-size: 9px; }
-  .up-buy { min-width: 64px; font-size: 8px; padding: 8px 4px; }
-}
-
-/* ---------- ЭТАП 4: ЦЕЛИ, ОКНА, ЭФФЕКТЫ ---------- */
-.quest-box {
-  flex: 1 1 100%;
-  background: #fff8e7;
-  border: 4px solid #7d5233;
-  box-shadow: inset -3px -3px 0px #e6d3af, inset 3px 3px 0px #ffffff, 0 4px 8px rgba(0, 0, 0, 0.15);
-  padding: 8px 12px;
-}
-
-.quest-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 9px;
-  margin-bottom: 6px;
-}
-
-.quest-text { color: #4a3525; }
-.quest-reward { color: #d48b00; white-space: nowrap; }
-
-.quest-bottom {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.quest-bar {
-  flex: 1;
-  height: 10px;
-  background: #3d2b1f;
-  border: 2px solid #3d2b1f;
-}
-
-#questFill {
-  height: 100%;
-  width: 0%;
-  background: #ffb703;
-  transition: width 0.3s;
-}
-
-.quest-count { font-size: 8px; color: #8c6239; white-space: nowrap; }
-
-.hud-box.bump { animation: bump 0.22s; }
-
-@keyframes bump {
-  50% { transform: scale(1.18); }
-}
-
-.popup-card { text-align: center; max-width: 380px; }
-
-.popup-card .modal-title { display: block; margin-bottom: 14px; font-size: 13px; }
-
-.popup-body {
-  font-size: 9px;
-  line-height: 1.8;
-  color: #4a3525;
-  margin-bottom: 16px;
-}
-
-.popup-big {
-  font-size: 18px;
-  color: #d48b00;
-  margin: 14px 0;
-  line-height: 1.6;
-}
-
-.popup-btn {
-  background: #2ed573;
-  color: #ffffff;
-  width: 100%;
-  font-size: 12px;
-  padding: 14px;
-}
-
-@media (max-width: 600px) {
-  .quest-box { padding: 6px 8px; border-width: 3px; }
-  .quest-top { font-size: 8px; margin-bottom: 4px; }
-  .quest-count { font-size: 7px; }
-}
-
-/* ---------- ЭТАП 5: РАЗМЕЩЕНИЕ ГРЯДОК ---------- */
-.place-banner {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.cancel-btn {
-  background: #ff6b6b;
-  color: #ffffff;
-  padding: 8px 12px;
-  font-size: 9px;
-  white-space: nowrap; 
-}
-
-
-.seed-btn.premium { border-color: #d4a017; }
-
-@media (max-width: 600px) {
-  .seed-icon { font-size: 18px; }
-  .seed-info { font-size: 6px; }
-}
 
 .shop-title { font-size: 10px; color: #8c6239; margin: 14px 0 8px; }
 .shop-title:first-child { margin-top: 0; }
 
-.seed-bar { width: auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding-top: 8px; }
-.seed-bar::-webkit-scrollbar { display: none; }
-.seed-btn { flex: 0 0 56px; }
-.seed-btn.special { border-color: #6fa8dc; }
-
-@media (max-width: 600px) {
-  .seed-btn { flex: 0 0 46px; }
-}
-
-
 .shop-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-
 .shop-tab {
   flex: 1;
   font-family: 'Press Start 2P', monospace, sans-serif;
@@ -439,9 +314,7 @@ html, body {
   cursor: pointer;
   position: relative;
 }
-
 .shop-tab.active { background: #ffb703; color: #4a2800; }
-
 .shop-tab.alert::after {
   content: '!';
   position: absolute;
@@ -455,58 +328,18 @@ html, body {
   border-radius: 50%;
 }
 
-@media (max-width: 600px) {
-  .shop-tab { font-size: 8px; padding: 9px 2px; }
-}
+/* Всплывающее окно */
+.popup-card { text-align: center; max-width: 380px; }
+.popup-card .modal-title { display: block; margin-bottom: 14px; font-size: 13px; }
+.popup-body { font-size: 9px; line-height: 1.8; color: #4a3525; margin-bottom: 16px; }
+.popup-big { font-size: 18px; color: #d48b00; margin: 14px 0; line-height: 1.6; }
+.popup-btn { background: #2ed573; color: #ffffff; width: 100%; font-size: 12px; padding: 14px; }
 
-.seed-img { width: 28px; height: 28px; image-rendering: pixelated; display: block; }
-
-@media (max-width: 600px) {
-  .seed-img { width: 22px; height: 22px; }
-}
-
-/* ---------- КРУПНАЯ ПАНЕЛЬ СЕМЯН ---------- */
-.seed-btn {
-  flex: 0 0 88px;
-  padding: 10px 2px;
-  gap: 8px;
-}
-
-.seed-icon { font-size: 44px; }
-.seed-img { width: 52px; height: 52px; }
-.seed-info { font-size: 10px; }
-
-@media (max-width: 600px) {
-  .seed-btn { flex: 0 0 62px; padding: 7px 0; }
-  .seed-icon { font-size: 32px; }
-  .seed-img { width: 36px; height: 36px; }
-  .seed-info { font-size: 8px; }
-}
-
-/* Плод феникса в панели семян светится */
-.seed-btn[data-crop="phoenix"]:not(.locked) {
-  animation: phoenixGlow 1.2s infinite alternate;
-}
-
-@keyframes phoenixGlow {
-  from { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 4px #ff7a1a; }
-  to { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 16px #ffd23f; }
-}
-
-/* ---------- НАСТРОЙКИ ---------- */
+/* Настройки */
 .settings-card { text-align: center; max-width: 380px; }
-
-.settings-row {
-  display: block;
-  width: 100%;
-  margin-bottom: 12px;
-  padding: 14px;
-  font-size: 11px;
-}
-
+.settings-row { display: block; width: 100%; margin-bottom: 12px; padding: 14px; font-size: 11px; }
 .settings-sound { background: #2ed573; color: #ffffff; }
 .settings-danger { background: #ff6b6b; color: #ffffff; }
-
 .reset-confirm {
   margin-top: 4px;
   padding: 12px;
@@ -516,37 +349,182 @@ html, body {
   line-height: 1.8;
   color: #4a3525;
 }
-
 .reset-row { display: flex; gap: 8px; margin-top: 12px; }
 .reset-row .pixel-btn { flex: 1; font-size: 9px; padding: 10px 4px; }
 
-/* Звёздный плод в панели семян светится */
-.seed-btn[data-crop="star"]:not(.locked) {
-  animation: starGlow 1.4s infinite alternate;
+/* =====================================================================
+   ТЕЛЕФОН СТОЯ (узкий экран) и узкие окна: компактная панель в три строки
+   --u подстраивается под ширину экрана, все размеры считаются от неё
+   ===================================================================== */
+@media (max-width: 620px), (max-width: 1100px) and (orientation: portrait), (max-aspect-ratio: 7/10) {
+  :root { --u: clamp(5.5px, 1.9vw, 30px); }
+
+  .hud-top {
+    top: max(calc(var(--u) * 0.9), env(safe-area-inset-top));
+    left: max(calc(var(--u) * 0.9), env(safe-area-inset-left));
+    right: max(calc(var(--u) * 0.9), env(safe-area-inset-right));
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: calc(var(--u) * 0.8);
+  }
+  .hud-row { display: flex; gap: calc(var(--u) * 0.8); align-items: stretch; }
+
+  .hud-stats .hud-box {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: calc(var(--u) * 0.9) calc(var(--u) * 1.1);
+    gap: calc(var(--u) * 0.8);
+    border-width: calc(var(--u) * 0.45);
+    justify-content: center;
+  }
+  .hud-stats .hud-box:nth-child(1) { flex: 1.5 1 0; }
+  .hud-stats .hud-box:nth-child(2) { flex: 1 1 0; }
+  .hud-stats .level-box { flex: 1.3 1 0; }
+  .hud-label { font-size: calc(var(--u) * 2.1); }
+  .hud-value { font-size: calc(var(--u) * 2.1); }
+  .level-box .hud-label { font-size: calc(var(--u) * 1.5); }
+  .xp-bar { flex: 1; width: auto; min-width: 0; height: calc(var(--u) * 1.4); }
+
+  .hud-actions .pixel-btn { border-width: calc(var(--u) * 0.45); }
+  .shop-btn {
+    flex: 0 0 calc(var(--u) * 6.4);
+    height: calc(var(--u) * 6.4);
+    padding: 0;
+    font-size: calc(var(--u) * 2.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sell-btn { flex: 1; margin-left: 0; font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 1) calc(var(--u) * 1.4); }
+
+  .quest-box { flex: none; padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1); border-width: calc(var(--u) * 0.45); }
+  .quest-top { font-size: calc(var(--u) * 1.35); margin-bottom: calc(var(--u) * 0.5); }
+  .quest-bar { height: calc(var(--u) * 1.1); }
+  .quest-count { font-size: calc(var(--u) * 1.2); }
+
+
+  .hud-bottom { left: calc(var(--u) * 0.9); right: calc(var(--u) * 0.9); bottom: max(calc(var(--u) * 0.9), env(safe-area-inset-bottom)); gap: calc(var(--u) * 0.7); }
+  .hint-box { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); border-width: calc(var(--u) * 0.45); }
+  .cancel-btn { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); }
+
+  .seed-bar { gap: calc(var(--u) * 0.7); padding-top: calc(var(--u) * 0.9); }
+  .seed-btn { flex: 0 0 calc(var(--u) * 9); padding: calc(var(--u) * 0.7) 0; border-width: calc(var(--u) * 0.45); gap: calc(var(--u) * 0.4); }
+  .seed-icon { height: calc(var(--u) * 5.6); font-size: calc(var(--u) * 3.8); }
+  .seed-img { width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
+  .seed-info { font-size: calc(var(--u) * 1.3); }
+  .seed-btn.selected { transform: translateY(calc(var(--u) * -0.7)); }
+
+  /* Окна считаются от той же единицы --u, поэтому крупнеют на плотных экранах */
+  .modal { padding: calc(var(--u) * 1); }
+  .modal-card { max-width: calc(var(--u) * 48); padding: calc(var(--u) * 1.4); border-width: calc(var(--u) * 0.55); }
+  .popup-card, .settings-card { max-width: calc(var(--u) * 40); }
+  .modal-title { font-size: calc(var(--u) * 1.9); }
+  .close-btn { font-size: calc(var(--u) * 1.8); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4); }
+  .up-card { padding: calc(var(--u) * 1.2); gap: calc(var(--u) * 1.2); margin-bottom: calc(var(--u) * 1.2); border-width: calc(var(--u) * 0.4); }
+  .up-icon { font-size: calc(var(--u) * 4); }
+  .up-name { font-size: calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * 0.8); }
+  .up-desc { font-size: calc(var(--u) * 1.2); margin-bottom: calc(var(--u) * 0.8); }
+  .up-lvl { font-size: calc(var(--u) * 1.2); }
+  .up-buy { min-width: calc(var(--u) * 10); font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.3) calc(var(--u) * 0.6); border-width: calc(var(--u) * 0.45); }
+  .shop-title { font-size: calc(var(--u) * 1.5); }
+  .shop-tab { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.3) calc(var(--u) * 0.3); border-width: calc(var(--u) * 0.45); }
+  .popup-body { font-size: calc(var(--u) * 1.4); }
+  .popup-big { font-size: calc(var(--u) * 2.8); }
+  .popup-btn { font-size: calc(var(--u) * 1.8); padding: calc(var(--u) * 1.8); }
+  .settings-row { font-size: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.8); }
+  .reset-confirm { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.6); }
+  .reset-row .pixel-btn { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.2) calc(var(--u) * 0.4); }
 }
 
-@keyframes starGlow {
-  from { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 4px #6f45d9; }
-  to { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 16px #b79bff; }
+/* =====================================================================
+   ТЕЛЕФОН ЛЁЖА (низкий широкий экран): панель в одну строку, семена справа
+   ===================================================================== */
+@media (max-height: 560px) and (orientation: landscape) {
+  .hud-top {
+    --u: clamp(4.5px, 1.9vh, 8px);
+    top: max(calc(var(--u) * 0.8), env(safe-area-inset-top));
+    left: max(calc(var(--u) * 0.9), env(safe-area-inset-left));
+    right: max(calc(var(--u) * 0.9), env(safe-area-inset-right));
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    row-gap: calc(var(--u) * 0.6);
+    gap: calc(var(--u) * 0.8);
+  }
+  .hud-row { display: flex; gap: calc(var(--u) * 0.8); align-items: stretch; flex: none; }
+  .hud-stats .hud-box {
+    padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2);
+    gap: calc(var(--u) * 0.8);
+    border-width: calc(var(--u) * 0.5);
+  }
+  .hud-label { font-size: calc(var(--u) * 2.2); }
+  .hud-value { font-size: calc(var(--u) * 2.2); }
+  .level-box .hud-label { font-size: calc(var(--u) * 1.6); }
+  .xp-bar { width: calc(var(--u) * 9); height: calc(var(--u) * 1.5); }
+  .hud-actions .pixel-btn { border-width: calc(var(--u) * 0.5); }
+  .shop-btn { flex: none; padding: calc(var(--u) * 0.7) calc(var(--u) * 1.5); font-size: calc(var(--u) * 3); height: auto; display: block; }
+  .sell-btn { margin-left: 0; font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); }
+
+  .quest-box { flex: 1 1 calc(var(--u) * 36); min-width: calc(var(--u) * 36); padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2); border-width: calc(var(--u) * 0.5); }
+  .quest-top { font-size: calc(var(--u) * 1.4); margin-bottom: calc(var(--u) * 0.4); }
+  .quest-bar { height: calc(var(--u) * 1.1); }
+  .quest-count { font-size: calc(var(--u) * 1.2); }
+
+
+  /* Нижняя панель «растворяется»: семена идут колонкой справа, подсказки по центру снизу */
+  .hud-bottom { display: contents; }
+  .seed-bar {
+    --u: clamp(4.5px, 1.9vh, 8px);
+    position: absolute;
+    right: max(calc(var(--u) * 0.8), env(safe-area-inset-right));
+    top: calc(var(--hud-h, 56px) + calc(var(--u) * 0.8));
+    bottom: calc(var(--u) * 0.8);
+    width: calc(var(--u) * 12);
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: calc(var(--u) * 0.6) calc(var(--u) * 0.4) calc(var(--u) * 0.6) calc(var(--u) * 1.2);
+    gap: calc(var(--u) * 0.7);
+    z-index: 20;
+  }
+  .seed-btn { flex: 0 0 auto; width: 100%; padding: calc(var(--u) * 0.6) 0; border-width: calc(var(--u) * 0.45); gap: calc(var(--u) * 0.3); }
+  .seed-icon { height: calc(var(--u) * 5); font-size: calc(var(--u) * 3.6); }
+  .seed-img { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
+  .seed-info { font-size: calc(var(--u) * 1.4); }
+  .seed-btn.selected { transform: translateX(calc(var(--u) * -0.8)); }
+
+  .hint-box {
+    --u: clamp(4.5px, 1.9vh, 8px);
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--u) * 1);
+    max-width: 55%;
+    font-size: calc(var(--u) * 1.4);
+    padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4);
+    border-width: calc(var(--u) * 0.5);
+    z-index: 20;
+  }
+  .cancel-btn { font-size: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); }
+
+  .modal { padding: 6px; }
+  .modal-card { padding: 8px; max-height: 96%; }
+  .up-card { padding: 6px; margin-bottom: 6px; }
 }
 
-/* Для Яндекс Игр: без обновления свайпом и без меню по долгому нажатию */
-html, body { overscroll-behavior: none; -webkit-touch-callout: none; }
-
-@font-face {
-  font-family: 'Press Start 2P';
-  src: url('fonts/PressStart2P-Regular.ttf') format('truetype');
-  font-display: swap;
+/* Телефон лёжа: задание идёт второй строкой, чтобы не сжиматься */
+@media (max-height: 560px) and (orientation: landscape) {
+  .hud-top { flex-wrap: wrap; row-gap: calc(var(--u) * 0.6); }
+  .quest-box { flex: 1 1 100%; order: 3; padding: calc(var(--u) * 0.45) calc(var(--u) * 1.2); }
+  .quest-top { margin-bottom: calc(var(--u) * 0.3); }
+  .hud-stats .hud-box { padding: calc(var(--u) * 0.6) calc(var(--u) * 1); }
+  .sell-btn { padding: calc(var(--u) * 0.8) calc(var(--u) * 1.3); }
+  .shop-btn { padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2); }
 }
 
-/* Иконки семян не должны заходить на цену */
-.seed-btn { gap: 6px; }
-.seed-icon { display: flex; align-items: center; justify-content: center; height: 68px; line-height: 1; flex-shrink: 0; overflow: visible; }
-.seed-icon { font-size: 44px; }
-.seed-img { width: 58px; height: 58px; }
-.seed-info { flex-shrink: 0; margin-top: 2px; }
-
-@media (max-width: 600px) {
-  .seed-icon { height: 46px; font-size: 30px; }
-  .seed-img { width: 38px; height: 38px; }
+/* Совсем маленькие экраны (до 340 px в ширину) */
+@media (max-width: 340px) {
+  .shop-tab { font-size: 7px; }
+  .up-desc { font-size: 7px; }
 }

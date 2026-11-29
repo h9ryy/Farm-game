@@ -2,30 +2,34 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Пиксельная Ферма</title>
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>">
 </head>
 <body>
   <div id="game-wrapper">
-    <!-- Верхняя панель -->
+    <!-- Верхняя панель: показатели, кнопки, задание -->
     <header class="hud-top">
-      <div class="hud-box">
-        <span class="hud-label">💰</span>
-        <span id="coinsVal" class="hud-value yellow">30</span>
+      <div class="hud-row hud-stats">
+        <div class="hud-box">
+          <span class="hud-label">💰</span>
+          <span id="coinsVal" class="hud-value yellow">30</span>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">🧺</span>
+          <span id="cropCountVal" class="hud-value green">0</span>
+        </div>
+        <div class="hud-box level-box">
+          <span class="hud-label">УР.<span id="levelVal">1</span></span>
+          <div class="xp-bar"><div id="xpFill"></div></div>
+        </div>
       </div>
-      <div class="hud-box">
-        <span class="hud-label">🧺</span>
-        <span id="cropCountVal" class="hud-value green">0</span>
+      <div class="hud-row hud-actions">
+        <button id="shopBtn" class="pixel-btn shop-btn">🛒</button>
+        <button id="settingsBtn" class="pixel-btn shop-btn">⚙️</button>
+        <button id="sellBtn" class="pixel-btn sell-btn">💰 ПРОДАТЬ</button>
       </div>
-      <div class="hud-box level-box">
-        <span class="hud-label">УР.<span id="levelVal">1</span></span>
-        <div class="xp-bar"><div id="xpFill"></div></div>
-      </div>
-      <button id="shopBtn" class="pixel-btn shop-btn">🛒</button>
-      <button id="settingsBtn" class="pixel-btn shop-btn">⚙️</button>
-      <button id="sellBtn" class="pixel-btn sell-btn">💰 ПРОДАТЬ</button>
       <div class="quest-box">
         <div class="quest-top">
           <span id="questText" class="quest-text"></span>

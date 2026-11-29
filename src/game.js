@@ -355,6 +355,100 @@ const BUILDING_ART = {
   ],
 };
 
+// Значки кнопок рисуются пикселями (эмодзи в разных системах стоят в кнопке по-разному)
+const ICON_PAL = { k: '#2e1a0e', s: '#b0b5bd', S: '#6e747e', t: '#eef1f5', r: '#d9442e', R: '#a0281c', w: '#ffffff' };
+const ICONS = {
+  cart: [
+    '................',
+    'kkk.............',
+    'SSSk............',
+    'SSSSkkkkkkkkkkkk',
+    'kkSSrrrrrrrrrrrr',
+    '..kSrrrRrRrRrRrr',
+    '..kSSrrrrrrrrrrk',
+    '..kSSkRRRRRRRRk.',
+    '..kSSkkrrrrrrk..',
+    '..kSSkkkRRRRkkk.',
+    '...kSSSSSSSSSSSk',
+    '....kkSkkkkkSkk.',
+    '....kSSSk.kSSSk.',
+    '....kStSk.kStSk.',
+    '....kSSSk.kSSSk.',
+    '.....kkk...kkk..',
+  ],
+  gear: [
+    '......kkk.......',
+    '...kkkssskkk....',
+    '..ksskssskssk...',
+    '.kssssssssssSk..',
+    '.ksssssssssSSk..',
+    '.kkssttkssSSkk..',
+    'kssssttkkSSSSSk.',
+    'ksssskk..kSSSSk.',
+    'ksssssk.kSSSSSk.',
+    '.kksssSkSSSSkk..',
+    '.ksssSSSSSSSSk..',
+    '.kssSSSSSSSSSk..',
+    '..kSSkSSSkSSk...',
+    '...kkkSSSkkk....',
+    '......kkk.......',
+    '................',
+  ],
+  target: [
+    '....kkkrkkk.....',
+    '...krrrrrrrk....',
+    '..krrrwwwrrrk...',
+    '.krrwwwwwwwrrk..',
+    'krrwwwrrrwwwrrk.',
+    'krrwwrrrrrwwrrk.',
+    'krwwrrwwwrrwwrk.',
+    'rrwwrrwwwrrwwrrk',
+    'krwwrrwwwrrwwrk.',
+    'krrwwrrrrrwwrrk.',
+    'krrwwwrrrwwwrrk.',
+    '.krrwwwwwwwrrk..',
+    '..krrrwwwrrrk...',
+    '...krrrrrrrk....',
+    '....kkkrkkk.....',
+    '.......k........',
+  ],
+};
+
+function iconUrl(name) {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  const g = c.getContext('2d');
+  const rows = ICONS[name];
+  // Границы рисунка: чтобы значок стоял ровно по центру кнопки, сдвигаем его в середину
+  let x0 = 16;
+  let x1 = -1;
+  let y0 = 16;
+  let y1 = -1;
+  rows.forEach((row, y) => {
+    for (let x = 0; x < 16; x++) {
+      if (ICON_PAL[row[x]]) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+    }
+  });
+  const ox = Math.floor((16 - (x1 - x0 + 1)) / 2) - x0;
+  const oy = Math.floor((16 - (y1 - y0 + 1)) / 2) - y0;
+  rows.forEach((row, y) => {
+    for (let x = 0; x < 16; x++) {
+      const col = ICON_PAL[row[x]];
+      if (col) {
+        g.fillStyle = col;
+        g.fillRect(x + ox, y + oy, 1, 1);
+      }
+    }
+  });
+  return c.toDataURL();
+}
+
 class PixelFarm {
   constructor() {
     this.canvas = document.getElementById('farmCanvas');
@@ -573,7 +667,7 @@ class PixelFarm {
   }
 
   // Свободные клетки, которые касаются уже купленных грядок. Строить можно в любую сторону,
-  // но рамка вокруг всей фермы не должна стать больше MAX_SPAN x MAX_SPAN.
+  // но рамка вокруг всей фермы не должна стать больше spanW x spanH (8x8 на компьютере, на телефоне под экран).
   plotSlots() {
     const taken = new Set([...this.plots, ...this.buildings].map((c) => `${c.x},${c.y}`));
     const cells = [...this.plots, ...this.buildings];
@@ -590,8 +684,8 @@ class PixelFarm {
         const key = `${x},${y}`;
         if (taken.has(key) || seen.has(key)) return;
         seen.add(key);
-        if (Math.max(maxX, x) - Math.min(minX, x) + 1 > MAX_SPAN) return;
-        if (Math.max(maxY, y) - Math.min(minY, y) + 1 > MAX_SPAN) return;
+        if (Math.max(maxX, x) - Math.min(minX, x) + 1 > (this.spanW || MAX_SPAN)) return;
+        if (Math.max(maxY, y) - Math.min(minY, y) + 1 > (this.spanH || MAX_SPAN)) return;
         slots.push({ x, y });
       });
     });
@@ -1022,6 +1116,13 @@ class PixelFarm {
     this.setupUI();
     this.resize();
     window.addEventListener('resize', () => this.resize(true));
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(true), 150));
+    if (window.ResizeObserver) {
+      // Панели могут поменять высоту (шрифт загрузился, окно задания выросло): пересчитываем поле
+      const ro = new ResizeObserver(() => this.resize());
+      ro.observe(document.querySelector('.hud-top'));
+      ro.observe(document.querySelector('.hud-bottom'));
+    }
     this.setupInputs();
 
     // Сброс прогресса: открой игру с адресом вида http://127.0.0.1:5500/?reset
@@ -1056,9 +1157,13 @@ class PixelFarm {
     requestAnimationFrame((t) => this.loop(t));
   }
 
-  // ---------- РАЗМЕРЫ ----------
-  // Поле подгоняется под то, что построено: мало грядок = крупно, много = мельче.
-  // snap = true: сразу, без плавного перехода (старт, поворот экрана).
+  // ---------- КАМЕРА: подгонка под экран, перетаскивание и масштаб ----------
+  // Телефон лёжа: панель семян справа, а не снизу (должно совпадать с CSS)
+  sideLayout() {
+    return !!(window.matchMedia && window.matchMedia('(max-height: 560px) and (orientation: landscape)').matches);
+  }
+
+  // Подгоняет поле под экран: ферма ВСЕГДА показывается целиком и по центру.
   resize(snap = false) {
     const wrap = this.canvas.parentElement;
     const w = wrap.clientWidth;
@@ -1068,10 +1173,30 @@ class PixelFarm {
     this.canvas.height = h;
     this.ctx.imageSmoothingEnabled = false;
 
-    const top = document.querySelector('.hud-top').offsetHeight + 28;
-    const bottom = document.querySelector('.hud-bottom').offsetHeight + 28;
-    const availW = w - 24;
-    const availH = h - top - bottom;
+    const cv = this.canvas.getBoundingClientRect();
+    const hudRect = document.querySelector('.hud-top').getBoundingClientRect();
+    const top = Math.max(0, hudRect.bottom - cv.top) + 10;
+    const side = this.sideLayout();
+    let right = 12;
+    let bottom;
+    const barEl = document.querySelector('.hud-bottom');
+    if (side) {
+      const sb = document.getElementById('seedBar').getBoundingClientRect();
+      right = Math.max(0, cv.right - sb.left) + 8;
+      bottom = 12;
+    } else {
+      bottom = barEl.offsetHeight + 24;
+    }
+    const root = document.documentElement.style;
+    root.setProperty('--hud-h', `${Math.round(hudRect.bottom)}px`);
+    root.setProperty('--bar-h', `${side ? 0 : barEl.offsetHeight}px`);
+
+    const ax0 = 12;
+    const ax1 = w - right;
+    const ay0 = top;
+    const ay1 = h - bottom;
+    const availW = Math.max(60, ax1 - ax0);
+    const availH = Math.max(60, ay1 - ay0);
 
     // Рамка вокруг всех грядок и зданий (в режиме «поставь» ещё и вокруг свободных клеток)
     const cells = [...this.plots, ...this.buildings];
@@ -1087,13 +1212,29 @@ class PixelFarm {
     const fc = Math.max(cols, 3);
     const fr = Math.max(rows, 3);
     const gapRatio = 0.12;
-    const fit = Math.floor(Math.min(availW / (fc + (fc - 1) * gapRatio + 0.8), availH / (fr + (fr - 1) * gapRatio + 0.8)));
-    const tile = Math.max(40, Math.min(fit, 170));
-    const gap = Math.round(tile * gapRatio);
-    const totalW = cols * tile + (cols - 1) * gap;
-    const totalH = rows * tile + (rows - 1) * gap;
-    const gx = Math.round((w - totalW) / 2);
-    const gy = Math.round(top + (availH - totalH) / 2);
+    const fitTile = Math.floor(Math.min(availW / (fc + (fc - 1) * gapRatio + 0.8), availH / (fr + (fr - 1) * gapRatio + 0.8)));
+    // Экран «как у телефона»: узкий, низкий или очень высокий (в том числе с очень плотным экраном)
+    const touchLike = w < 700 || h < 560 || h / w >= 1.4;
+    this.uiScale = touchLike ? Math.max(1, Math.min(3, Math.min(w, h) / 390)) : 1;
+    this.sceneS = touchLike ? Math.max(1, Math.min(3, Math.round(Math.min(w, h) / 390))) : 1;
+    const autoTile = Math.max(22, Math.min(170, fitTile));
+
+    // Какой формы можно строить ферму: на компьютере 8x8, на телефоне форма под экран
+    // (стоя выше и уже, лёжа шире и ниже), тогда клетки получаются крупнее
+    if (touchLike) {
+      const r = (w / h) * (h > w ? 1.45 : 1);
+      const c = Math.max(5, Math.min(10, Math.floor(Math.sqrt(64 * r))));
+      this.spanW = c;
+      this.spanH = Math.max(5, Math.min(10, Math.floor(64 / c)));
+    } else {
+      this.spanW = MAX_SPAN;
+      this.spanH = MAX_SPAN;
+    }
+    const gap = Math.round(autoTile * gapRatio);
+    const totalW = cols * autoTile + (cols - 1) * gap;
+    const totalH = rows * autoTile + (rows - 1) * gap;
+    const gx = Math.round(ax0 + (availW - totalW) / 2);
+    const gy = Math.round(ay0 + (availH - totalH) / 2);
 
     // Если рамка сдвинулась (грядка слева или сверху), сохраняем текущее положение клеток на экране
     if (this.tile !== undefined && this.minX !== undefined && !snap) {
@@ -1116,18 +1257,18 @@ class PixelFarm {
     };
 
     // Фон рисуем один раз и запоминаем; пересобираем только при смене размеров
-    const horizon = Math.round(Math.max(110, top + 80));
-    const key = `${w}x${h}x${horizon}`;
+    const horizon = Math.round(Math.max(70, Math.min(top + 60, h * 0.3)));
+    const key = `${w}x${h}x${horizon}x${this.sceneS}`;
     if (key !== this.sceneryKey) {
       this.sceneryKey = key;
       this.horizon = horizon;
       this.skyTop = top;
       this.buildScenery();
     }
-    this.target = { tile, gridX: gx, gridY: gy };
 
+    this.target = { tile: autoTile, gridX: gx, gridY: gy };
     if (snap || this.tile === undefined) {
-      this.tile = tile;
+      this.tile = autoTile;
       this.gap = gap;
       this.gridX = gx;
       this.gridY = gy;
@@ -1155,6 +1296,7 @@ class PixelFarm {
 
   // ---------- ВВОД ----------
   setupInputs() {
+    const cv = this.canvas;
     const getPlotAtPos = (x, y) => {
       for (const plot of this.plots) {
         const { px, py } = this.plotPos(plot);
@@ -1167,7 +1309,7 @@ class PixelFarm {
 
     const handleClick = (clientX, clientY) => {
       sound.ensureContext();
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = cv.getBoundingClientRect();
       const mx = clientX - rect.left;
       const my = clientY - rect.top;
       if (this.placing) {
@@ -1204,18 +1346,19 @@ class PixelFarm {
       if (hit) this.onPlotClick(hit.plot, hit.px + this.tile / 2, hit.py + this.tile / 2);
     };
 
-    this.canvas.addEventListener('pointerdown', (e) => {
+    cv.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       handleClick(e.clientX, e.clientY);
     });
 
-    this.canvas.addEventListener('mousemove', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const hit = getPlotAtPos(e.clientX - rect.left, e.clientY - rect.top);
+    cv.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = cv.getBoundingClientRect();
+      const hit = getPlotAtPos(e.clientX - r.left, e.clientY - r.top);
       this.hoveredPlot = hit ? hit.plot : null;
     });
 
-    this.canvas.addEventListener('mouseleave', () => {
+    cv.addEventListener('mouseleave', () => {
       this.hoveredPlot = null;
     });
   }
@@ -1443,6 +1586,11 @@ class PixelFarm {
   }
 
   setupUI() {
+    // Значки на кнопках: магазин и настройки
+    [['shopBtn', 'cart'], ['settingsBtn', 'gear']].forEach(([id, name]) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `<img class="btn-ico" alt="" src="${iconUrl(name)}">`;
+    });
     document.getElementById('sellBtn').addEventListener('click', () => this.sellAll());
     document.getElementById('placeCancel').addEventListener('click', () => this.cancelPlacing());
     document.getElementById('popupBtn').addEventListener('click', () => {
@@ -1625,10 +1773,10 @@ class PixelFarm {
     Object.values(CROPS).forEach((c) => (totalCrops += this.inventory[c.id]));
     const sellValue = this.sellTotal();
 
-    document.getElementById('coinsVal').textContent = this.coins;
-    document.getElementById('cropCountVal').textContent = totalCrops;
+    document.getElementById('coinsVal').textContent = this.fmtMoney(this.coins);
+    document.getElementById('cropCountVal').textContent = this.fmtMoney(totalCrops);
     document.getElementById('levelVal').textContent = lvl;
-    document.getElementById('sellBtn').textContent = sellValue > 0 ? `💰 ПРОДАТЬ +${sellValue}` : '💰 ПРОДАТЬ';
+    document.getElementById('sellBtn').textContent = sellValue > 0 ? `💰 ПРОДАТЬ +${this.fmtMoney(sellValue)}` : '💰 ПРОДАТЬ';
 
     // Полоска опыта
     let pct = 100;
@@ -1834,8 +1982,16 @@ class PixelFarm {
     }
   }
 
+  // Деньги на экране: до миллиона целиком, дальше сокращённо (чтобы влезало на телефоне)
+  fmtMoney(n) {
+    if (n >= 1e9) return `${+(n / 1e9).toFixed(1)}B`;
+    if (n >= 1e6) return `${+(n / 1e6).toFixed(1)}M`;
+    return `${n}`;
+  }
+
   // Короткая запись больших чисел: 12.5K, 3M
   fmtNum(n) {
+    if (n >= 1e9) return `${+(n / 1e9).toFixed(1)}B`;
     if (n >= 1000000) return `${+(n / 1000000).toFixed(1)}M`;
     if (n >= 1000) return `${+(n / 1000).toFixed(1)}K`;
     return `${n}`;
@@ -2110,7 +2266,7 @@ class PixelFarm {
 
     if (this.bee) {
       ctx.save();
-      ctx.font = `30px ${EMOJI_FONT}`;
+      ctx.font = `${Math.round(30 * (this.uiScale || 1))}px ${EMOJI_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
@@ -2122,14 +2278,14 @@ class PixelFarm {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.alpha);
       ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size * (this.uiScale || 1), p.size * (this.uiScale || 1));
       ctx.restore();
     });
 
     this.flyers.forEach((f) => {
       if (f.t < 0) return;
       ctx.save();
-      ctx.font = `18px ${EMOJI_FONT}`;
+      ctx.font = `${Math.round(18 * (this.uiScale || 1))}px ${EMOJI_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
@@ -2142,11 +2298,12 @@ class PixelFarm {
     this.floatingTexts.forEach((ft) => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, ft.alpha);
-      ctx.font = `${ft.size}px 'Press Start 2P', ${EMOJI_FONT}`;
+      const us = this.uiScale || 1;
+      ctx.font = `${Math.round(ft.size * us)}px 'Press Start 2P', ${EMOJI_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#000000';
-      ctx.fillText(ft.text, Math.round(ft.x) + 2, Math.round(ft.y) + 2);
+      ctx.fillText(ft.text, Math.round(ft.x) + 2 * us, Math.round(ft.y) + 2 * us);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
       ctx.restore();
@@ -2240,7 +2397,7 @@ class PixelFarm {
 
   drawFireworks() {
     const ctx = this.ctx;
-    const big = this.canvas.width >= 600 ? 4 : 3;
+    const big = Math.round((this.canvas.width >= 600 ? 4 : 3) * Math.max(1, this.uiScale || 1));
     ctx.save();
     // затемнение фона во время надписи
     if (this.winT >= 0 && this.winT < 5.4) {
@@ -2297,14 +2454,16 @@ class PixelFarm {
   // ---------- ФОН ----------
   // Небо, холмы, трава, деревья, пруд. Рисуется один раз в отдельный холст.
   buildScenery() {
-    const W = this.canvas.width;
-    const H = this.canvas.height;
-    const hz = this.horizon;
+    const S = this.sceneS || 1;
+    const W = Math.ceil(this.canvas.width / S);
+    const H = Math.ceil(this.canvas.height / S);
+    const hz = Math.round(this.horizon / S);
     const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
+    c.width = this.canvas.width;
+    c.height = this.canvas.height;
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
+    g.scale(S, S);
     const rnd = mulberry32(1337);
     const R = (x, y, w, h, col) => {
       g.fillStyle = col;
@@ -2445,11 +2604,15 @@ class PixelFarm {
 
   drawBackground() {
     const ctx = this.ctx;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+    const S = this.sceneS || 1;
+    const W = this.canvas.width / S;
+    const H = this.canvas.height / S;
     const now = Date.now();
     if (this.bg) ctx.drawImage(this.bg, 0, 0);
-    const top = this.skyTop || 130;
+    const top = (this.skyTop || 130) / S;
+    const horizonV = this.horizon / S;
+    ctx.save();
+    ctx.scale(S, S);
     const R = (x, y, w, h, col) => {
       ctx.fillStyle = col;
       ctx.fillRect(Math.round(x), Math.round(y), w, h);
@@ -2494,12 +2657,13 @@ class PixelFarm {
     const colors = ['#ffd166', '#ff8fa3', '#9fd3ff'];
     for (let i = 0; i < 3; i++) {
       const bx = W * (0.5 + 0.42 * Math.sin(now / 6500 + i * 2.1));
-      const by = this.horizon + (H - this.horizon) * (0.4 + 0.18 * Math.sin(now / 4700 + i * 3)) + 14 * Math.sin(now / 600 + i);
+      const by = horizonV + (H - horizonV) * (0.4 + 0.18 * Math.sin(now / 4700 + i * 3)) + 14 * Math.sin(now / 600 + i);
       const flap = Math.sin(now / 80 + i * 2) > 0 ? 4 : 2;
       R(bx - flap - 1, by - 3, flap, 5, colors[i]);
       R(bx + 2, by - 3, flap, 5, colors[i]);
       R(bx, by - 2, 2, 6, '#3d2b1f');
     }
+    ctx.restore();
   }
 
   // Вспаханная земля, тропинка к калитке и забор. Всё повторяет форму построенных грядок и зданий:
