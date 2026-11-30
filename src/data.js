@@ -148,7 +148,7 @@ CROPS.phoenix = {
   name: 'Плод феникса',
   icon: '🔥',
   seedCost: 54000,
-  sellPrice: 150000,
+  sellPrice: 100000,
   growTime: 40,
   color: '#FF7A1A',
   stages: 3,
@@ -172,13 +172,13 @@ export const PLOT_COSTS = [
 ];
 
 // Цены золотых грядок (всего 5)
-export const GOLDEN_COSTS = [150000, 350000, 1000000, 2500000, 3500000];
+export const GOLDEN_COSTS = [150000, 350000, 1000000, 1500000, 2000000];
 
 // Всего золотых грядок максимум (куплены клеткой + получены улучшением синей)
 export const GOLDEN_MAX = 10;
 
 // Улучшение синей грядки до золотой: цена первой и во сколько раз дорожает каждая следующая (1 = без роста)
-export const GOLDEN_UPGRADE_BASE = 1500000;
+export const GOLDEN_UPGRADE_BASE = [1250000, 1500000, 1750000, 2000000, 2500000, 3000000, 3500000, 4000000];
 export const GOLDEN_UPGRADE_MULT = 1;
 
 // Улучшение обычной грядки (даёт сажать тыкву и виноград): цена растёт с каждой улучшенной

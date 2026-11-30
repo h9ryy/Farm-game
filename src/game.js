@@ -1187,6 +1187,9 @@ class PixelFarm {
     } else {
       bottom = barEl.offsetHeight + 24;
     }
+    // Подсказка про семена: на телефоне лёжа они справа, на компьютере внизу
+    const hintEl = document.getElementById('hint');
+    if (hintEl) hintEl.textContent = `Выбери семена ${side ? 'справа' : 'внизу'} и нажми на грядку. Когда вырастет — нажми ещё раз!`;
     const root = document.documentElement.style;
     root.setProperty('--hud-h', `${Math.round(hudRect.bottom)}px`);
     root.setProperty('--bar-h', `${side ? 0 : barEl.offsetHeight}px`);

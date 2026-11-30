@@ -353,108 +353,71 @@ html, body {
 .reset-row .pixel-btn { flex: 1; font-size: 9px; padding: 10px 4px; }
 
 /* =====================================================================
-   ТЕЛЕФОН СТОЯ (узкий экран) и узкие окна: компактная панель в три строки
-   --u подстраивается под ширину экрана, все размеры считаются от неё
+   ТЕЛЕФОН ВСЕГДА ЛЁЖА. Стоя показываем экран «Поверни телефон».
+   Компьютер и планшет этими правилами не затрагиваются.
    ===================================================================== */
-@media (max-width: 620px), (max-width: 1100px) and (orientation: portrait), (max-aspect-ratio: 7/10) {
-  :root { --u: clamp(5.5px, 1.9vw, 30px); }
 
-  .hud-top {
-    top: max(calc(var(--u) * 0.9), env(safe-area-inset-top));
-    left: max(calc(var(--u) * 0.9), env(safe-area-inset-left));
-    right: max(calc(var(--u) * 0.9), env(safe-area-inset-right));
-    flex-direction: column;
-    align-items: stretch;
-    flex-wrap: nowrap;
-    gap: calc(var(--u) * 0.8);
-  }
-  .hud-row { display: flex; gap: calc(var(--u) * 0.8); align-items: stretch; }
+/* Экран «Поверни телефон»: только для узких высоких экранов (телефон стоя) */
+.rotate-hint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 5vw, 48px);
+  padding: 24px;
+  text-align: center;
+  background: linear-gradient(#86cdfa 0%, #cff0ff 52%, #6eb767 52%, #5aa656 100%);
+}
+.rotate-phone {
+  position: relative;
+  width: clamp(44px, 14vw, 140px);
+  height: clamp(76px, 24vw, 240px);
+  border: clamp(4px, 1.4vw, 12px) solid #7d5233;
+  background: #fff8e7;
+  box-shadow: inset -4px -4px 0 #e6d3af, inset 4px 4px 0 #ffffff, 0 8px 14px rgba(0, 0, 0, 0.25);
+  animation: rotatePhone 2.6s ease-in-out infinite;
+}
+.rotate-phone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: 14%;
+  height: 7%;
+  margin-left: -7%;
+  background: #7d5233;
+}
+@keyframes rotatePhone {
+  0%, 15% { transform: rotate(0deg); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+.rotate-title { font-size: clamp(14px, 4.4vw, 44px); color: #4a2800; text-shadow: 2px 2px 0 #fff3b0; line-height: 1.5; }
+.rotate-sub { font-size: clamp(9px, 2.6vw, 26px); line-height: 1.8; color: #4a3525; max-width: 90%; }
 
-  .hud-stats .hud-box {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: calc(var(--u) * 0.9) calc(var(--u) * 1.1);
-    gap: calc(var(--u) * 0.8);
-    border-width: calc(var(--u) * 0.45);
-    justify-content: center;
-  }
-  .hud-stats .hud-box:nth-child(1) { flex: 1.5 1 0; }
-  .hud-stats .hud-box:nth-child(2) { flex: 1 1 0; }
-  .hud-stats .level-box { flex: 1.3 1 0; }
-  .hud-label { font-size: calc(var(--u) * 2.1); }
-  .hud-value { font-size: calc(var(--u) * 2.1); }
-  .level-box .hud-label { font-size: calc(var(--u) * 1.5); }
-  .xp-bar { flex: 1; width: auto; min-width: 0; height: calc(var(--u) * 1.4); }
-
-  .hud-actions .pixel-btn { border-width: calc(var(--u) * 0.45); }
-  .shop-btn {
-    flex: 0 0 calc(var(--u) * 6.4);
-    height: calc(var(--u) * 6.4);
-    padding: 0;
-    font-size: calc(var(--u) * 2.9);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .sell-btn { flex: 1; margin-left: 0; font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 1) calc(var(--u) * 1.4); }
-
-  .quest-box { flex: none; padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1); border-width: calc(var(--u) * 0.45); }
-  .quest-top { font-size: calc(var(--u) * 1.35); margin-bottom: calc(var(--u) * 0.5); }
-  .quest-bar { height: calc(var(--u) * 1.1); }
-  .quest-count { font-size: calc(var(--u) * 1.2); }
-
-
-  .hud-bottom { left: calc(var(--u) * 0.9); right: calc(var(--u) * 0.9); bottom: max(calc(var(--u) * 0.9), env(safe-area-inset-bottom)); gap: calc(var(--u) * 0.7); }
-  .hint-box { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); border-width: calc(var(--u) * 0.45); }
-  .cancel-btn { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); }
-
-  .seed-bar { gap: calc(var(--u) * 0.7); padding-top: calc(var(--u) * 0.9); }
-  .seed-btn { flex: 0 0 calc(var(--u) * 9); padding: calc(var(--u) * 0.7) 0; border-width: calc(var(--u) * 0.45); gap: calc(var(--u) * 0.4); }
-  .seed-icon { height: calc(var(--u) * 5.6); font-size: calc(var(--u) * 3.8); }
-  .seed-img { width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
-  .seed-info { font-size: calc(var(--u) * 1.3); }
-  .seed-btn.selected { transform: translateY(calc(var(--u) * -0.7)); }
-
-  /* Окна считаются от той же единицы --u, поэтому крупнеют на плотных экранах */
-  .modal { padding: calc(var(--u) * 1); }
-  .modal-card { max-width: calc(var(--u) * 48); padding: calc(var(--u) * 1.4); border-width: calc(var(--u) * 0.55); }
-  .popup-card, .settings-card { max-width: calc(var(--u) * 40); }
-  .modal-title { font-size: calc(var(--u) * 1.9); }
-  .close-btn { font-size: calc(var(--u) * 1.8); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4); }
-  .up-card { padding: calc(var(--u) * 1.2); gap: calc(var(--u) * 1.2); margin-bottom: calc(var(--u) * 1.2); border-width: calc(var(--u) * 0.4); }
-  .up-icon { font-size: calc(var(--u) * 4); }
-  .up-name { font-size: calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * 0.8); }
-  .up-desc { font-size: calc(var(--u) * 1.2); margin-bottom: calc(var(--u) * 0.8); }
-  .up-lvl { font-size: calc(var(--u) * 1.2); }
-  .up-buy { min-width: calc(var(--u) * 10); font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.3) calc(var(--u) * 0.6); border-width: calc(var(--u) * 0.45); }
-  .shop-title { font-size: calc(var(--u) * 1.5); }
-  .shop-tab { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.3) calc(var(--u) * 0.3); border-width: calc(var(--u) * 0.45); }
-  .popup-body { font-size: calc(var(--u) * 1.4); }
-  .popup-big { font-size: calc(var(--u) * 2.8); }
-  .popup-btn { font-size: calc(var(--u) * 1.8); padding: calc(var(--u) * 1.8); }
-  .settings-row { font-size: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.8); }
-  .reset-confirm { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.6); }
-  .reset-row .pixel-btn { font-size: calc(var(--u) * 1.3); padding: calc(var(--u) * 1.2) calc(var(--u) * 0.4); }
+@media (orientation: portrait) and (max-aspect-ratio: 7/10), (orientation: portrait) and (max-width: 620px) {
+  .rotate-hint { display: flex; }
 }
 
-/* =====================================================================
-   ТЕЛЕФОН ЛЁЖА (низкий широкий экран): панель в одну строку, семена справа
-   ===================================================================== */
+/* ---------- ТЕЛЕФОН ЛЁЖА (низкий широкий экран): панель сверху, семена справа сеткой ---------- */
 @media (max-height: 560px) and (orientation: landscape) {
+  :root { --u: clamp(4.5px, 1.9vh, 8px); --seed-w: calc(var(--u) * 28); }
+
   .hud-top {
-    --u: clamp(4.5px, 1.9vh, 8px);
     top: max(calc(var(--u) * 0.8), env(safe-area-inset-top));
     left: max(calc(var(--u) * 0.9), env(safe-area-inset-left));
     right: max(calc(var(--u) * 0.9), env(safe-area-inset-right));
     flex-direction: row;
-    align-items: center;
+    align-items: stretch;
     flex-wrap: wrap;
-    row-gap: calc(var(--u) * 0.6);
-    gap: calc(var(--u) * 0.8);
+    gap: calc(var(--u) * 0.7);
   }
-  .hud-row { display: flex; gap: calc(var(--u) * 0.8); align-items: stretch; flex: none; }
+  .hud-row { display: flex; gap: calc(var(--u) * 0.7); align-items: stretch; flex: none; }
   .hud-stats .hud-box {
-    padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2);
+    padding: calc(var(--u) * 0.7) calc(var(--u) * 1.2);
     gap: calc(var(--u) * 0.8);
     border-width: calc(var(--u) * 0.5);
   }
@@ -463,44 +426,56 @@ html, body {
   .level-box .hud-label { font-size: calc(var(--u) * 1.6); }
   .xp-bar { width: calc(var(--u) * 9); height: calc(var(--u) * 1.5); }
   .hud-actions .pixel-btn { border-width: calc(var(--u) * 0.5); }
-  .shop-btn { flex: none; padding: calc(var(--u) * 0.7) calc(var(--u) * 1.5); font-size: calc(var(--u) * 3); height: auto; display: block; }
-  .sell-btn { margin-left: 0; font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); }
+  .shop-btn { flex: none; padding: calc(var(--u) * 0.5) calc(var(--u) * 1.3); font-size: calc(var(--u) * 3); }
+  .sell-btn { margin-left: 0; font-size: calc(var(--u) * 1.8); padding: calc(var(--u) * 0.7) calc(var(--u) * 1.4); }
 
-  .quest-box { flex: 1 1 calc(var(--u) * 36); min-width: calc(var(--u) * 36); padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2); border-width: calc(var(--u) * 0.5); }
-  .quest-top { font-size: calc(var(--u) * 1.4); margin-bottom: calc(var(--u) * 0.4); }
+  /* Задание: рядом со всем остальным, если есть место, иначе отдельной строкой */
+  .quest-box {
+    flex: 1 1 calc(var(--u) * 34);
+    min-width: calc(var(--u) * 34);
+    padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2);
+    border-width: calc(var(--u) * 0.5);
+  }
+  .quest-top { font-size: calc(var(--u) * 1.4); margin-bottom: calc(var(--u) * 0.3); }
   .quest-bar { height: calc(var(--u) * 1.1); }
   .quest-count { font-size: calc(var(--u) * 1.2); }
 
-
-  /* Нижняя панель «растворяется»: семена идут колонкой справа, подсказки по центру снизу */
+  /* Нижняя панель «растворяется»: семена сеткой справа, подсказки снизу по центру поля */
   .hud-bottom { display: contents; }
   .seed-bar {
-    --u: clamp(4.5px, 1.9vh, 8px);
     position: absolute;
     right: max(calc(var(--u) * 0.8), env(safe-area-inset-right));
-    top: calc(var(--hud-h, 56px) + calc(var(--u) * 0.8));
+    top: calc(var(--hud-h, 56px) + var(--u) * 0.8);
     bottom: calc(var(--u) * 0.8);
-    width: calc(var(--u) * 12);
-    flex-direction: column;
+    width: var(--seed-w);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: min-content;
+    align-content: start;
+    gap: calc(var(--u) * 0.6);
     overflow-x: hidden;
     overflow-y: auto;
-    padding: calc(var(--u) * 0.6) calc(var(--u) * 0.4) calc(var(--u) * 0.6) calc(var(--u) * 1.2);
-    gap: calc(var(--u) * 0.7);
+    padding: calc(var(--u) * 0.4);
     z-index: 20;
   }
-  .seed-btn { flex: 0 0 auto; width: 100%; padding: calc(var(--u) * 0.6) 0; border-width: calc(var(--u) * 0.45); gap: calc(var(--u) * 0.3); }
-  .seed-icon { height: calc(var(--u) * 5); font-size: calc(var(--u) * 3.6); }
-  .seed-img { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
-  .seed-info { font-size: calc(var(--u) * 1.4); }
-  .seed-btn.selected { transform: translateX(calc(var(--u) * -0.8)); }
+  .seed-btn {
+    flex: none;
+    width: 100%;
+    padding: calc(var(--u) * 0.5) 0 calc(var(--u) * 0.4);
+    border-width: calc(var(--u) * 0.4);
+    gap: calc(var(--u) * 0.2);
+  }
+  .seed-icon { height: calc(var(--u) * 4.4); font-size: calc(var(--u) * 3.3); }
+  .seed-img { width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); }
+  .seed-info { font-size: calc(var(--u) * 1.2); margin-top: 0; }
+  .seed-btn.selected { transform: none; outline: calc(var(--u) * 0.4) solid #d48b00; outline-offset: calc(var(--u) * -0.2); }
 
   .hint-box {
-    --u: clamp(4.5px, 1.9vh, 8px);
     position: absolute;
-    left: 50%;
+    left: calc((100% - var(--seed-w)) / 2);
     transform: translateX(-50%);
-    bottom: calc(var(--u) * 1);
-    max-width: 55%;
+    bottom: var(--u);
+    max-width: calc(100% - var(--seed-w) - var(--u) * 4);
     font-size: calc(var(--u) * 1.4);
     padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4);
     border-width: calc(var(--u) * 0.5);
@@ -513,18 +488,8 @@ html, body {
   .up-card { padding: 6px; margin-bottom: 6px; }
 }
 
-/* Телефон лёжа: задание идёт второй строкой, чтобы не сжиматься */
-@media (max-height: 560px) and (orientation: landscape) {
-  .hud-top { flex-wrap: wrap; row-gap: calc(var(--u) * 0.6); }
-  .quest-box { flex: 1 1 100%; order: 3; padding: calc(var(--u) * 0.45) calc(var(--u) * 1.2); }
-  .quest-top { margin-bottom: calc(var(--u) * 0.3); }
-  .hud-stats .hud-box { padding: calc(var(--u) * 0.6) calc(var(--u) * 1); }
-  .sell-btn { padding: calc(var(--u) * 0.8) calc(var(--u) * 1.3); }
-  .shop-btn { padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2); }
-}
-
-/* Совсем маленькие экраны (до 340 px в ширину) */
-@media (max-width: 340px) {
-  .shop-tab { font-size: 7px; }
-  .up-desc { font-size: 7px; }
+/* Совсем низкие телефоны (до 340 px в высоту): семена в 4 колонки, чтобы все были на виду */
+@media (max-height: 340px) and (orientation: landscape) {
+  :root { --seed-w: calc(var(--u) * 37); }
+  .seed-bar { grid-template-columns: repeat(4, 1fr); }
 }
