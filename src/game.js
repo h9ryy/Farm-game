@@ -557,7 +557,7 @@ class PixelFarm {
   }
 
   fmt(n) {
-    return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}K` : `${n}`;
+    return this.fmtNum(n);
   }
 
   priceOf(crop) {
@@ -872,7 +872,7 @@ class PixelFarm {
         this.stats.earned += reward;
         sound.playSell();
         this.buzz(25);
-        this.addFloatingText(cx, cy, `СУНДУК! +💰${reward}`, '#ffde59', 11);
+        this.addFloatingText(cx, cy, `СУНДУК! +💰${this.fmtNum(reward)}`, '#ffde59', 11);
         this.spawnHarvestParticles(cx, cy);
         this.flyItem(cx, cy, '💰', 'coinsVal', 6);
         this.updateUI();
@@ -899,7 +899,7 @@ class PixelFarm {
         b.eggs = 0;
         sound.playSell();
         this.buzz(20);
-        this.addFloatingText(cx, cy, `+💰${reward}`, '#ffde59');
+        this.addFloatingText(cx, cy, `+💰${this.fmtNum(reward)}`, '#ffde59');
         this.flyItem(cx, cy, '💰', 'coinsVal', 5);
         this.updateUI();
       } else {
@@ -917,7 +917,7 @@ class PixelFarm {
         this.stats.earned += o.reward;
         sound.playSell();
         this.buzz(25);
-        this.addFloatingText(cx, cy, `ЗАКАЗ! +💰${o.reward}`, '#ffde59', 11);
+        this.addFloatingText(cx, cy, `ЗАКАЗ! +💰${this.fmtNum(o.reward)}`, '#ffde59', 11);
         this.flyItem(cx, cy, '💰', 'coinsVal', 6);
         this.updateUI();
       } else if (b.orders.length > 0) {
@@ -1435,7 +1435,7 @@ class PixelFarm {
     this.stats.planted += 1;
     if (!auto) {
       sound.playPlant();
-      this.addFloatingText(cx, cy, `-💰${crop.seedCost}`, '#ffde59');
+      this.addFloatingText(cx, cy, `-💰${this.fmtNum(crop.seedCost)}`, '#ffde59');
       this.spawnDirtParticles(cx, cy);
     }
     this.updateUI();
@@ -1501,7 +1501,7 @@ class PixelFarm {
     this.flyItem(this.canvas.width / 2, this.canvas.height / 2 - 40, '💰', 'coinsVal', 8);
     this.buzz(25);
     sound.playSell();
-    this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 - 40, `+💰${total}`, '#ffde59', 20);
+    this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 - 40, `+💰${this.fmtNum(total)}`, '#ffde59', 20);
     this.spawnHarvestParticles(this.canvas.width / 2, this.canvas.height / 2 - 40);
     this.updateUI();
     this.saveGame();
@@ -1716,11 +1716,11 @@ class PixelFarm {
       '<div class="shop-title">ГРЯДКИ</div>' +
       card('🟫', 'Новая грядка', 'Ставишь сам, рядом с уже имеющимися',
         `Обычных: ${this.regularCount()} из ${START_PLOTS.length + PLOT_COSTS.length}`,
-        'plot', canReg, regMax, regMax ? (regCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + regCost) +
+        'plot', canReg, regMax, regMax ? (regCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(regCost)) +
       '<div class="shop-title">⭐ ЗОЛОТЫЕ ГРЯДКИ</div>' +
       card('⭐', 'Золотая грядка', `Мифические плоды, сама сажает и собирает, +${bonusPct}% роста соседям`,
         `Золотых: ${this.goldenCount()} из ${GOLDEN_MAX}`,
-        'golden', canGold, goldMax, goldMax ? (goldCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + goldCost);
+        'golden', canGold, goldMax, goldMax ? (goldCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(goldCost));
 
     // Вкладка «Здания»
     let canBld = false;
@@ -1730,7 +1730,7 @@ class PixelFarm {
       const off = built || locked || noSlots;
       const can = !off && this.coins >= def.cost;
       if (can) canBld = true;
-      const label = built ? 'ЕСТЬ' : locked ? `УР.${def.levelReq}` : noSlots ? 'НЕТ МЕСТА' : '💰' + def.cost;
+      const label = built ? 'ЕСТЬ' : locked ? `УР.${def.levelReq}` : noSlots ? 'НЕТ МЕСТА' : '💰' + this.fmtNum(def.cost);
       return card(def.icon, def.name, def.desc, built ? 'Построено' : `Открывается с ${def.levelReq} уровня`, 'b:' + def.id, can, off, label);
     }).join('');
 
@@ -1745,10 +1745,10 @@ class PixelFarm {
       '<div class="shop-title">ГРЯДКИ</div>' +
       card('🔷', 'Улучшить грядку', 'Можно сажать тыкву и виноград',
         `Улучшено: ${upgradedCount} из ${this.plots.length - this.boughtGoldenCount()}`,
-        'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? 'МАКС' : '💰' + upCost) +
+        'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? 'МАКС' : '💰' + this.fmtNum(upCost)) +
       card('🌟', 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, мифические плоды',
         `Золотых: ${this.goldenCount()} из ${GOLDEN_MAX}`,
-        'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + goldUpCost) +
+        'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + this.fmtNum(goldUpCost)) +
       '<div class="shop-title">ХОЗЯЙСТВО</div>' +
       Object.values(UPGRADES).map((u) => {
         const lvl = this.upgrades[u.id];
@@ -1757,7 +1757,7 @@ class PixelFarm {
         const can = !max && this.coins >= cost;
         if (can) canUps = true;
         return card(u.icon, u.name, u.description, `Уровень ${lvl} из ${u.maxLevel}<br>${this.effectText(u.id)}`,
-          u.id, can, max, max ? 'МАКС' : '💰' + cost);
+          u.id, can, max, max ? 'МАКС' : '💰' + this.fmtNum(cost));
       }).join('');
 
     // Вкладки с красной меткой, если на ней можно что-то купить
@@ -1827,15 +1827,15 @@ class PixelFarm {
     document.getElementById('placeBanner').style.display = this.placing || this.upgrading ? '' : 'none';
     if (typeof this.placing === 'string' && this.placing.startsWith('building:')) {
       const d = BUILDINGS[this.placing.slice(9)];
-      document.getElementById('placeText').textContent = `Выбери место: ${d.icon} ${d.name} (💰${d.cost})`;
+      document.getElementById('placeText').textContent = `Выбери место: ${d.icon} ${d.name} (💰${this.fmtNum(d.cost)})`;
     } else if (this.placing) {
       const c = this.nextPlotCost(this.placing);
       const what = this.placing === 'golden' ? '⭐ золотой грядки' : 'грядки';
-      document.getElementById('placeText').textContent = `Выбери место для ${what} (💰${c})`;
+      document.getElementById('placeText').textContent = `Выбери место для ${what} (💰${this.fmtNum(c)})`;
     } else if (this.upgrading === 'gold') {
-      document.getElementById('placeText').textContent = `Выбери синюю грядку для золота (💰${this.goldenUpgradeCost()})`;
+      document.getElementById('placeText').textContent = `Выбери синюю грядку для золота (💰${this.fmtNum(this.goldenUpgradeCost())})`;
     } else if (this.upgrading) {
-      document.getElementById('placeText').textContent = `Выбери грядку для улучшения (💰${this.plotUpgradeCost()})`;
+      document.getElementById('placeText').textContent = `Выбери грядку для улучшения (💰${this.fmtNum(this.plotUpgradeCost())})`;
     }
     this.renderShop();
   }
@@ -1985,19 +1985,23 @@ class PixelFarm {
     }
   }
 
-  // Деньги на экране: до миллиона целиком, дальше сокращённо (чтобы влезало на телефоне)
   fmtMoney(n) {
-    if (n >= 1e9) return `${+(n / 1e9).toFixed(1)}B`;
-    if (n >= 1e6) return `${+(n / 1e6).toFixed(1)}M`;
-    return `${n}`;
+    return this.fmtNum(n);
   }
 
-  // Короткая запись больших чисел: 12.5K, 3M
+  // Короткая запись больших чисел, 4 значащие цифры: 9999, 12.5K, 311.7M, 11.58M
   fmtNum(n) {
-    if (n >= 1e9) return `${+(n / 1e9).toFixed(1)}B`;
-    if (n >= 1000000) return `${+(n / 1000000).toFixed(1)}M`;
-    if (n >= 1000) return `${+(n / 1000).toFixed(1)}K`;
-    return `${n}`;
+    n = Math.round(n);
+    if (n < 10000) return `${n}`;
+    const units = ['', 'K', 'M', 'B', 'T'];
+    let i = 0;
+    let v = n;
+    while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
+    let s = v.toPrecision(4);
+    if (parseFloat(s) >= 1000 && i < units.length - 1) { v /= 1000; i++; s = v.toPrecision(4); }
+    if (s.includes('e')) s = String(Math.round(v));
+    if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s + units[i];
   }
 
   questAt(i) {
@@ -2097,7 +2101,7 @@ class PixelFarm {
         const reward = Math.round(20 * Math.min(newStreak, 7) * (1 + 0.5 * (this.level - 1)));
         this.popupQueue.push({
           title: 'ПОДАРОК ДНЯ',
-          body: `Серия: ${newStreak} дн.<div class="popup-big">+💰${reward}</div>Заходи каждый день: награда растёт!`,
+          body: `Серия: ${newStreak} дн.<div class="popup-big">+💰${this.fmtNum(reward)}</div>Заходи каждый день: награда растёт!`,
           btn: 'ЗАБРАТЬ',
           cb: () => {
             this.lastDaily = today;
