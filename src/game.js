@@ -1594,13 +1594,15 @@ class PixelFarm {
   buildSeedBar() {
     const bar = document.getElementById('seedBar');
     bar.innerHTML = '';
-    Object.values(CROPS).forEach((c) => {
+    // Карточки идут по порядку открытия (по уровню)
+    this.seedOrder = Object.values(CROPS).slice().sort((x, y) => x.levelReq - y.levelReq);
+    this.seedOrder.forEach((c) => {
       const btn = document.createElement('button');
       btn.className = 'seed-btn';
       btn.dataset.crop = c.id;
       const spr = this.sprites[c.id];
       const iconHtml = spr ? `<img class="seed-img" alt="" src="${spr.toDataURL()}">` : c.icon;
-      btn.innerHTML = `<span class="seed-icon">${iconHtml}</span><span class="seed-info"></span>`;
+      btn.innerHTML = `<span class="seed-icon"><span class="seed-art">${iconHtml}</span><span class="seed-q">?</span></span><span class="seed-info"></span>`;
       btn.addEventListener('click', () => this.selectCrop(c.id));
       bar.appendChild(btn);
     });
@@ -1816,10 +1818,15 @@ class PixelFarm {
     document.getElementById('questFill').style.width = `${Math.round((have / q.target) * 100)}%`;
     document.getElementById('questCount').textContent = `${this.fmtNum(have)}/${this.fmtNum(q.target)}`;
 
-    // Панель семян
+    // Панель семян: «прогрессивное открытие»
+    // open: открыта; next: ближайшая закрытая (серая иконка); silhouette: следующие 3 (силуэт и ?);
+    // hidden: все остальные (только большой ?). Пересчитывается при каждом обновлении, в том числе при новом уровне.
+    const lockedIds = (this.seedOrder || []).filter((c) => lvl < c.levelReq).map((c) => c.id);
     document.querySelectorAll('.seed-btn').forEach((btn) => {
       const c = CROPS[btn.dataset.crop];
       const locked = lvl < c.levelReq;
+      const pos = lockedIds.indexOf(c.id); // 0 = ближайшая закрытая
+      btn.dataset.state = !locked ? 'open' : pos === 0 ? 'next' : pos <= 3 ? 'silhouette' : 'hidden';
       btn.classList.toggle('locked', locked);
       btn.classList.toggle('premium', c.tier === 2);
       btn.classList.toggle('special', c.tier === 1);

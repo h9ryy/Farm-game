@@ -221,6 +221,7 @@ html, body {
 }
 
 .seed-icon {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -229,14 +230,59 @@ html, body {
   flex-shrink: 0;
   font-size: 44px;
 }
+.seed-art { display: flex; align-items: center; justify-content: center; }
+/* Знак вопроса: показывается только у закрытых карточек (см. состояния ниже) */
+.seed-q {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Press Start 2P', monospace, sans-serif;
+  font-size: 30px;
+  color: #ffffff;
+  pointer-events: none;
+}
 .seed-img { width: 58px; height: 58px; image-rendering: pixelated; display: block; }
 .seed-info { font-size: 12px; color: #d48b00; white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
 
 .seed-btn.selected { background: #fff3b0; border-color: #d48b00; transform: translateY(-6px); }
 .seed-btn.poor .seed-info { color: #e03131; }
+/* ---- Прогрессивное открытие: 4 состояния карточки (data-state ставит game.js) ---- */
 .seed-btn.locked { background: #c9b99a; cursor: not-allowed; }
-.seed-btn.locked .seed-icon { filter: grayscale(1); opacity: 0.45; }
 .seed-btn.locked .seed-info { color: #6b5a44; }
+
+/* 2. Ближайшая закрытая: чёткая серая иконка и уровень */
+.seed-btn[data-state="next"] .seed-art { filter: grayscale(1); opacity: 0.9; }
+
+/* 3. Следующие три: тёмный размытый силуэт, сверху полупрозрачный ? */
+.seed-btn[data-state="silhouette"] { background: #b9a885; }
+.seed-btn[data-state="silhouette"] .seed-art { filter: brightness(0) blur(1.5px); opacity: 0.55; }
+.seed-btn[data-state="silhouette"] .seed-q { display: flex; opacity: 0.75; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35); }
+
+/* 4. Остальные: иконки нет совсем, только крупный светящийся ? */
+.seed-btn[data-state="hidden"] { background: #a8977a; }
+.seed-btn[data-state="hidden"] .seed-art { visibility: hidden; }
+.seed-btn[data-state="hidden"] .seed-q {
+  display: flex;
+  font-size: 40px;
+  color: #fff3b0;
+  animation: qGlow 1.6s infinite alternate;
+}
+.seed-btn[data-state="hidden"].special .seed-q { color: #cfe8ff; animation-name: qGlowBlue; }
+.seed-btn[data-state="hidden"].premium .seed-q { color: #ffd23f; animation-name: qGlowGold; }
+@keyframes qGlow {
+  from { text-shadow: 0 0 3px rgba(255, 243, 176, 0.5), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+  to { text-shadow: 0 0 12px rgba(255, 243, 176, 0.95), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+}
+@keyframes qGlowBlue {
+  from { text-shadow: 0 0 3px rgba(111, 168, 220, 0.5), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+  to { text-shadow: 0 0 12px rgba(150, 205, 255, 1), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+}
+@keyframes qGlowGold {
+  from { text-shadow: 0 0 4px rgba(255, 170, 40, 0.6), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+  to { text-shadow: 0 0 16px rgba(255, 220, 80, 1), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+}
 .seed-btn.premium { border-color: #d4a017; }
 .seed-btn.special { border-color: #6fa8dc; }
 
@@ -416,6 +462,8 @@ html, body {
     gap: calc(var(--u) * 0.7);
   }
   .hud-row { display: flex; gap: calc(var(--u) * 0.7); align-items: stretch; flex: none; }
+  /* Кнопки магазина, настроек и «ПРОДАТЬ» занимают остаток строки, «ПРОДАТЬ» прижата к правому краю */
+  .hud-actions { flex: 1 1 0; min-width: 0; }
   .hud-stats .hud-box {
     padding: calc(var(--u) * 0.7) calc(var(--u) * 1.2);
     gap: calc(var(--u) * 0.8);
@@ -427,12 +475,12 @@ html, body {
   .xp-bar { width: calc(var(--u) * 9); height: calc(var(--u) * 1.5); }
   .hud-actions .pixel-btn { border-width: calc(var(--u) * 0.5); }
   .shop-btn { flex: none; padding: calc(var(--u) * 0.5) calc(var(--u) * 1.3); font-size: calc(var(--u) * 3); }
-  .sell-btn { margin-left: 0; font-size: calc(var(--u) * 1.8); padding: calc(var(--u) * 0.7) calc(var(--u) * 1.4); }
+  .sell-btn { margin-left: auto; flex: none; min-width: calc(var(--u) * 24); font-size: calc(var(--u) * 1.8); padding: calc(var(--u) * 0.7) calc(var(--u) * 1.4); }
 
-  /* Задание: рядом со всем остальным, если есть место, иначе отдельной строкой */
+  /* Задание: всегда отдельной строкой на всю ширину, чтобы не прыгало */
   .quest-box {
-    flex: 1 1 calc(var(--u) * 34);
-    min-width: calc(var(--u) * 34);
+    flex: 1 1 100%;
+    min-width: 0;
     padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2);
     border-width: calc(var(--u) * 0.5);
   }
@@ -467,6 +515,8 @@ html, body {
   }
   .seed-icon { height: calc(var(--u) * 4.4); font-size: calc(var(--u) * 3.3); }
   .seed-img { width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); }
+  .seed-q { font-size: calc(var(--u) * 3.2); }
+  .seed-btn[data-state="hidden"] .seed-q { font-size: calc(var(--u) * 3.8); }
   .seed-info { font-size: calc(var(--u) * 1.2); margin-top: 0; }
   .seed-btn.selected { transform: none; outline: calc(var(--u) * 0.4) solid #d48b00; outline-offset: calc(var(--u) * -0.2); }
 
