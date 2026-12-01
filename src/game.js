@@ -2547,13 +2547,6 @@ class PixelFarm {
       R(x, y, 2, 2, '#ffd166');
     }
 
-    // Запоминаем «чистую траву» (без пруда и деревьев): ею закрываем землю под зданиями
-    const grassOnly = document.createElement('canvas');
-    grassOnly.width = c.width;
-    grassOnly.height = c.height;
-    grassOnly.getContext('2d').drawImage(c, 0, 0);
-    this.bgGrass = grassOnly;
-
     // Пруд сбоку
     const pondX = W * (rnd() < 0.5 ? 0.12 : 0.88);
     const pondY = hz + (H - hz) * 0.5;
@@ -2774,25 +2767,84 @@ class PixelFarm {
       }
     });
 
-    // Лужайка под зданиями: кусок чистой травы фона, совпадает с травой вокруг
+    // Лужайка под зданиями: ровная трава своего цвета, тень под зданием и мягкий «рваный» край
+    const GR = '#6eb767';
+    const GD = '#4f9a4a';
+    const su = Math.max(1, this.sceneS || 1); // толщина «пикселя» травы как на фоне
     this.buildings.forEach((b) => {
       const r = rectOf(b);
       const L = has(b.x - 1, b.y);
       const Rr = has(b.x + 1, b.y);
       const U = has(b.x, b.y - 1);
       const D = has(b.x, b.y + 1);
-      const x0 = Math.round(r.x - (L ? 0 : o));
-      const y0 = Math.round(r.y - (U ? 0 : o));
-      const x1 = Math.round(r.x + r.w + (Rr ? 0 : o));
-      const y1 = Math.round(r.y + r.h + (D ? 0 : o));
-      if (this.bgGrass) ctx.drawImage(this.bgGrass, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-      else R(x0, y0, x1 - x0, y1 - y0, '#6eb767');
-      // тёмная кромка вспаханной земли там, где грядка граничит со зданием
-      const edge = (dx, dy) => this.plots.some((p) => p.x === b.x + dx && p.y === b.y + dy);
-      if (edge(-1, 0)) R(r.x - 4, r.y, 4, r.h, '#6b4a2b');
-      if (edge(1, 0)) R(r.x + r.w, r.y, 4, r.h, '#6b4a2b');
-      if (edge(0, -1)) R(r.x, r.y - 4, r.w, 4, '#6b4a2b');
-      if (edge(0, 1)) R(r.x, r.y + r.h, r.w, 4, '#6b4a2b');
+      const x0 = Math.round(r.x - (L ? 0 : ext));
+      const y0 = Math.round(r.y - (U ? 0 : ext));
+      const x1 = Math.round(r.x + r.w + (Rr ? 0 : ext));
+      const y1 = Math.round(r.y + r.h + (D ? 0 : ext));
+      const w = x1 - x0;
+      const h = y1 - y0;
+      const sd = b.x * 31 + b.y * 17 + 5;
+
+      // трава: светлые пятна и пучки (всегда одинаковые для этой клетки)
+      R(x0, y0, w, h, GR);
+      for (let i = 0; i < 4; i++) {
+        R(x0 + hsh(sd + i) * Math.max(1, w - 30 * su), y0 + hsh(sd + i + 30) * Math.max(1, h - 10 * su), (14 + hsh(sd + i + 60) * 14) * su, 6 * su, '#78c271');
+      }
+      for (let i = 0; i < 6; i++) {
+        const tx = x0 + 6 * su + hsh(sd + i + 90) * Math.max(1, w - 18 * su);
+        const ty = y0 + 6 * su + hsh(sd + i + 120) * Math.max(1, h - 22 * su);
+        R(tx, ty, 2 * su, 5 * su, GD);
+        R(tx - 3 * su, ty + 2 * su, 2 * su, 3 * su, GD);
+        R(tx + 3 * su, ty + su, 2 * su, 4 * su, GD);
+        R(tx + su, ty, su, 2 * su, '#8fd68a');
+      }
+
+      // мягкая тень под зданием
+      const scx = r.x + r.w / 2;
+      const scy = r.y + r.h * 0.8;
+      const srx = t * 0.44;
+      const sry = t * 0.09;
+      for (let yy = -sry; yy <= sry; yy += 2 * su) {
+        const hw = srx * Math.sqrt(Math.max(0, 1 - (yy * yy) / (sry * sry)));
+        R(scx - hw, scy + yy, hw * 2, 2 * su, 'rgba(0, 0, 0, 0.13)');
+      }
+
+      // край: где рядом грядка, тёмная земля и пучки травы над ней; снаружи просто пучки
+      const isPlot = (dx, dy) => this.plots.some((p) => p.x === b.x + dx && p.y === b.y + dy);
+      const blades = (horizontal, fixed, from, to, dir, seed) => {
+        const step = 4 * su;
+        for (let p = from, i = 0; p < to; p += step, i++) {
+          const len = Math.min(step, to - p);
+          const bl = (2 + Math.floor(hsh(seed + i) * 4)) * su;
+          if (horizontal) {
+            const y = dir < 0 ? fixed - bl : fixed;
+            R(p, y, len, bl, GR);
+            R(p, dir < 0 ? y : y + bl - su, len, su, GD);
+          } else {
+            const x = dir < 0 ? fixed - bl : fixed;
+            R(x, p, bl, len, GR);
+            R(dir < 0 ? x : x + bl - su, p, su, len, GD);
+          }
+        }
+      };
+      const isBld = (dx, dy) => this.buildings.some((q) => q.x === b.x + dx && q.y === b.y + dy);
+      const soil = '#6b4a2b';
+      if (!isBld(0, -1)) {
+        if (isPlot(0, -1)) R(x0, y0 - 3 * su, w, 3 * su, soil);
+        blades(true, y0, x0, x1, -1, sd + 200);
+      }
+      if (!isBld(0, 1)) {
+        if (isPlot(0, 1)) R(x0, y1, w, 3 * su, soil);
+        blades(true, y1, x0, x1, 1, sd + 300);
+      }
+      if (!isBld(-1, 0)) {
+        if (isPlot(-1, 0)) R(x0 - 3 * su, y0, 3 * su, h, soil);
+        blades(false, x0, y0, y1, -1, sd + 400);
+      }
+      if (!isBld(1, 0)) {
+        if (isPlot(1, 0)) R(x1, y0, 3 * su, h, soil);
+        blades(false, x1, y0, y1, 1, sd + 500);
+      }
     });
 
     // Забор по внешнему краю формы
@@ -3275,7 +3327,13 @@ class PixelFarm {
     if (spr) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(spr, 0, 0, S, S);
+      if (b.id === 'apiary') {
+        // пасека чуть меньше и выше, чтобы подпись не закрывала ульи
+        const k = 0.875;
+        ctx.drawImage(spr, (S - S * k) / 2, -2, S * k, S * k);
+      } else {
+        ctx.drawImage(spr, 0, 0, S, S);
+      }
       ctx.restore();
     }
     if (b.id === 'fountain') this.drawFountainWater(b, now);
