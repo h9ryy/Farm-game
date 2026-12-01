@@ -1,7 +1,7 @@
 import { sound } from './audio.js';
 import { sdk } from './sdk.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
-import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_MAX, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
+import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
@@ -15,6 +15,17 @@ const BASE = 96;      // базовый размер грядки при рис�
 const SAVE_VERSION = 3;
 const GROW_TAP_MAX = 2; // сколько раз за один рост тап по ростку приносит монету
 const EMOJI_FONT = "'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+
+// Золотые грядки: два отдельных лимита.
+// Можно КУПИТЬ клеткой до 10 золотых и ещё УЛУЧШИТЬ до золотых до 10 синих (обычных) грядок.
+// Итого на поле: 20 обычных (из них до 10 золотых по улучшению) + до 10 купленных золотых = 30 грядок.
+const GOLDEN_BOUGHT_MAX = 10;
+const GOLDEN_CONV_MAX = 10;
+// Если в data.js цен золотых грядок меньше 10, недостающие берутся отсюда (поменяй цифры как нужно)
+const GOLDEN_EXTRA_COSTS = [5000000, 7000000, 9500000, 13000000, 18000000];
+const GOLDEN_PRICES = GOLDEN_COSTS.length >= GOLDEN_BOUGHT_MAX
+  ? GOLDEN_COSTS
+  : [...GOLDEN_COSTS, ...GOLDEN_EXTRA_COSTS].slice(0, GOLDEN_BOUGHT_MAX);
 
 // Быстрые цели идут по порядку. stat: harvested, earned, upgrades, plots (накопительно за всё время)
 // или текущее состояние: level, buildings, golden, mill, late. target: сколько нужно, reward: монеты.
@@ -648,18 +659,21 @@ class PixelFarm {
     return this.plots.filter((p) => p.premium && p.conv).length;
   }
 
+  // Цена следующей купленной золотой грядки (лимит свой: до 10 штук, улучшенные сюда не входят)
   nextGoldenCost() {
     const i = this.boughtGoldenCount();
-    return i < GOLDEN_COSTS.length && this.goldenCount() < GOLDEN_MAX ? GOLDEN_COSTS[i] : null;
+    return i < GOLDEN_BOUGHT_MAX && i < GOLDEN_PRICES.length ? GOLDEN_PRICES[i] : null;
   }
 
   goldenUpgradeCost() {
-    return Math.round(GOLDEN_UPGRADE_BASE * Math.pow(GOLDEN_UPGRADE_MULT, this.convertedGoldenCount()));
+    const base = Number(GOLDEN_UPGRADE_BASE) || 1500000;
+    const mult = Number(GOLDEN_UPGRADE_MULT) || 1;
+    return Math.round(base * Math.pow(mult, this.convertedGoldenCount()));
   }
 
-  // Золотой можно сделать только синюю (улучшенную) грядку
+  // Золотой можно сделать только синюю (улучшенную) грядку; лимит улучшенных свой: до 10 штук
   canMakeGolden(plot) {
-    return plot.upgraded && !plot.premium && this.goldenCount() < GOLDEN_MAX;
+    return plot.upgraded && !plot.premium && this.convertedGoldenCount() < GOLDEN_CONV_MAX;
   }
 
   nextPlotCost(type) {
@@ -1187,9 +1201,6 @@ class PixelFarm {
     } else {
       bottom = barEl.offsetHeight + 24;
     }
-    // Подсказка про семена: на телефоне лёжа они справа, на компьютере внизу
-    const hintEl = document.getElementById('hint');
-    if (hintEl) hintEl.textContent = `Выбери семена ${side ? 'справа' : 'внизу'} и нажми на грядку. Когда вырастет — нажми ещё раз!`;
     const root = document.documentElement.style;
     root.setProperty('--hud-h', `${Math.round(hudRect.bottom)}px`);
     root.setProperty('--bar-h', `${side ? 0 : barEl.offsetHeight}px`);
@@ -1368,6 +1379,15 @@ class PixelFarm {
 
   // ---------- ДЕЙСТВИЯ ----------
   onPlotClick(plot, cx, cy) {
+    // Золотая грядка сама сажает и собирает: последний тап по ней задаёт, что будет расти дальше
+    if (plot.premium) {
+      const sel = CROPS[this.selectedCrop];
+      if (sel && this.canPlant(plot, sel) && plot.lastCrop !== sel.id) {
+        plot.lastCrop = sel.id;
+        if (plot.state !== 'empty') this.addFloatingText(cx, cy - 34, `ДАЛЬШЕ: ${sel.icon}`, '#ffffff', 9);
+      }
+    }
+
     // 2. Пустая грядка: посадка
     if (plot.state === 'empty') {
       const crop = CROPS[this.selectedCrop];
@@ -1399,8 +1419,6 @@ class PixelFarm {
     // 3. Созрело: сбор
     if (plot.state === 'ripe') {
       this.harvestPlot(plot, cx, cy, false);
-      // Золотая грядка потом сама посадит выбранную сейчас культуру
-      if (plot.premium && this.canPlant(plot, CROPS[this.selectedCrop])) plot.lastCrop = this.selectedCrop;
       return;
     }
 
@@ -1719,7 +1737,7 @@ class PixelFarm {
         'plot', canReg, regMax, regMax ? (regCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(regCost)) +
       '<div class="shop-title">⭐ ЗОЛОТЫЕ ГРЯДКИ</div>' +
       card('⭐', 'Золотая грядка', `Мифические плоды, сама сажает и собирает, +${bonusPct}% роста соседям`,
-        `Золотых: ${this.goldenCount()} из ${GOLDEN_MAX}`,
+        `Куплено золотых: ${this.boughtGoldenCount()} из ${GOLDEN_BOUGHT_MAX}`,
         'golden', canGold, goldMax, goldMax ? (goldCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(goldCost));
 
     // Вкладка «Здания»
@@ -1738,7 +1756,7 @@ class PixelFarm {
     const canPlotUp = upLeft > 0 && this.coins >= upCost;
     const goldUpCost = this.goldenUpgradeCost();
     const blueLeft = this.plots.filter((p) => this.canMakeGolden(p)).length;
-    const goldFull = this.goldenCount() >= GOLDEN_MAX;
+    const goldFull = this.convertedGoldenCount() >= GOLDEN_CONV_MAX;
     const canGoldUp = blueLeft > 0 && this.coins >= goldUpCost;
     let canUps = canPlotUp || canGoldUp;
     const upsHtml =
@@ -1747,7 +1765,7 @@ class PixelFarm {
         `Улучшено: ${upgradedCount} из ${this.plots.length - this.boughtGoldenCount()}`,
         'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? 'МАКС' : '💰' + this.fmtNum(upCost)) +
       card('🌟', 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, мифические плоды',
-        `Золотых: ${this.goldenCount()} из ${GOLDEN_MAX}`,
+        `Улучшено до золотых: ${this.convertedGoldenCount()} из ${GOLDEN_CONV_MAX}`,
         'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + this.fmtNum(goldUpCost)) +
       '<div class="shop-title">ХОЗЯЙСТВО</div>' +
       Object.values(UPGRADES).map((u) => {
@@ -1985,6 +2003,7 @@ class PixelFarm {
     }
   }
 
+  // Деньги на экране: большие числа коротко, 4 значащие цифры (311.7M, 11.58M)
   fmtMoney(n) {
     return this.fmtNum(n);
   }
@@ -2521,6 +2540,13 @@ class PixelFarm {
       R(x, y, 2, 2, '#ffd166');
     }
 
+    // Запоминаем «чистую траву» (без пруда и деревьев): ею закрываем землю под зданиями
+    const grassOnly = document.createElement('canvas');
+    grassOnly.width = c.width;
+    grassOnly.height = c.height;
+    grassOnly.getContext('2d').drawImage(c, 0, 0);
+    this.bgGrass = grassOnly;
+
     // Пруд сбоку
     const pondX = W * (rnd() < 0.5 ? 0.12 : 0.88);
     const pondY = hz + (H - hz) * 0.5;
@@ -2674,7 +2700,7 @@ class PixelFarm {
   }
 
   // Вспаханная земля, тропинка к калитке и забор. Всё повторяет форму построенных грядок и зданий:
-  // там, где клеток нет, виден обычный фон.
+  // там, где клеток нет, виден обычный фон. Под зданиями лужайка (трава фона без деревьев).
   drawFarmland() {
     const ctx = this.ctx;
     const cells = [...this.plots, ...this.buildings];
@@ -2721,24 +2747,45 @@ class PixelFarm {
       R(gateX - pathW / 2 + 4 + hsh(i + 50) * pathW * 0.8, yy + 9, 3, 3, '#e2c795');
     }
 
-    // Вспаханная земля под каждой клеткой (вместе дают общую форму)
-    cells.forEach((c) => {
+    // Вспаханная земля только под грядками (под зданиями лужайка)
+    this.plots.forEach((c) => {
       const r = rectOf(c);
       R(r.x - ext + 4, r.y - ext + 8, r.w + ext * 2, r.h + ext * 2, 'rgba(0,0,0,0.2)');
     });
-    cells.forEach((c) => {
+    this.plots.forEach((c) => {
       const r = rectOf(c);
       R(r.x - ext - 4, r.y - ext - 4, r.w + ext * 2 + 8, r.h + ext * 2 + 8, '#6b4a2b');
     });
-    cells.forEach((c) => {
+    this.plots.forEach((c) => {
       const r = rectOf(c);
       R(r.x - ext, r.y - ext, r.w + ext * 2, r.h + ext * 2, '#a07b4f');
     });
-    cells.forEach((c, k) => {
+    this.plots.forEach((c, k) => {
       const r = rectOf(c);
       for (let i = 0; i < 6; i++) {
         R(r.x - ext + 6 + hsh(k * 9 + i) * (r.w + ext * 2 - 12), r.y - ext + 6 + hsh(k * 9 + i + 70) * (r.h + ext * 2 - 12), 3, 2, i % 2 ? '#b8946a' : '#7d5c38');
       }
+    });
+
+    // Лужайка под зданиями: кусок чистой травы фона, совпадает с травой вокруг
+    this.buildings.forEach((b) => {
+      const r = rectOf(b);
+      const L = has(b.x - 1, b.y);
+      const Rr = has(b.x + 1, b.y);
+      const U = has(b.x, b.y - 1);
+      const D = has(b.x, b.y + 1);
+      const x0 = Math.round(r.x - (L ? 0 : o));
+      const y0 = Math.round(r.y - (U ? 0 : o));
+      const x1 = Math.round(r.x + r.w + (Rr ? 0 : o));
+      const y1 = Math.round(r.y + r.h + (D ? 0 : o));
+      if (this.bgGrass) ctx.drawImage(this.bgGrass, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      else R(x0, y0, x1 - x0, y1 - y0, '#6eb767');
+      // тёмная кромка вспаханной земли там, где грядка граничит со зданием
+      const edge = (dx, dy) => this.plots.some((p) => p.x === b.x + dx && p.y === b.y + dy);
+      if (edge(-1, 0)) R(r.x - 4, r.y, 4, r.h, '#6b4a2b');
+      if (edge(1, 0)) R(r.x + r.w, r.y, 4, r.h, '#6b4a2b');
+      if (edge(0, -1)) R(r.x, r.y - 4, r.w, 4, '#6b4a2b');
+      if (edge(0, 1)) R(r.x, r.y + r.h, r.w, 4, '#6b4a2b');
     });
 
     // Забор по внешнему краю формы
@@ -3304,30 +3351,6 @@ class PixelFarm {
   }
 
   // ---------- СПРАЙТЫ ----------
-  drawPixelSprout(cx, cy) {
-    const px = Math.round(cx);
-    const py = Math.round(cy);
-    this.ctx.fillStyle = '#2d6a4f';
-    this.ctx.fillRect(px - 2, py - 4, 4, 12);
-    this.ctx.fillStyle = '#52b788';
-    this.ctx.fillRect(px - 10, py - 6, 8, 4);
-    this.ctx.fillRect(px - 8, py - 10, 6, 4);
-    this.ctx.fillRect(px + 2, py - 8, 8, 4);
-    this.ctx.fillRect(px + 4, py - 12, 6, 4);
-  }
-
-  drawPixelMidWheat(cx, cy) {
-    const px = Math.round(cx);
-    const py = Math.round(cy);
-    this.ctx.fillStyle = '#40916c';
-    this.ctx.fillRect(px - 2, py - 14, 4, 22);
-    this.ctx.fillStyle = '#74c69d';
-    this.ctx.fillRect(px - 12, py - 6, 10, 4);
-    this.ctx.fillRect(px + 2, py - 10, 10, 4);
-    this.ctx.fillStyle = '#d8f3dc';
-    this.ctx.fillRect(px - 4, py - 20, 8, 6);
-  }
-
   drawPixelRipeWheat(cx, cy) {
     const px = Math.round(cx);
     const py = Math.round(cy);
