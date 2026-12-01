@@ -404,7 +404,7 @@ html, body {
 
 /* ---------- ТЕЛЕФОН ЛЁЖА (низкий широкий экран): панель сверху, семена справа сеткой ---------- */
 @media (max-height: 560px) and (orientation: landscape) {
-  :root { --u: clamp(4.5px, 1.9vh, 8px); --seed-w: calc(var(--u) * 28); }
+  :root { --u: max(4.5px, min(1.9vh, 0.82vw)); --seed-w: calc(var(--u) * 28); }
 
   .hud-top {
     top: max(calc(var(--u) * 0.8), env(safe-area-inset-top));
