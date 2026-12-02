@@ -271,6 +271,11 @@ html, body {
 }
 .seed-btn[data-state="hidden"].special .seed-q { color: #cfe8ff; animation-name: qGlowBlue; }
 .seed-btn[data-state="hidden"].premium .seed-q { color: #ffd23f; animation-name: qGlowGold; }
+.seed-btn[data-state="hidden"].mythic .seed-q { color: #d6c6ff; animation-name: qGlowViolet; }
+@keyframes qGlowViolet {
+  from { text-shadow: 0 0 4px rgba(138, 99, 232, 0.6), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+  to { text-shadow: 0 0 16px rgba(190, 160, 255, 1), 2px 2px 0 rgba(0, 0, 0, 0.35); }
+}
 @keyframes qGlow {
   from { text-shadow: 0 0 3px rgba(255, 243, 176, 0.5), 2px 2px 0 rgba(0, 0, 0, 0.35); }
   to { text-shadow: 0 0 12px rgba(255, 243, 176, 0.95), 2px 2px 0 rgba(0, 0, 0, 0.35); }
@@ -285,6 +290,7 @@ html, body {
 }
 .seed-btn.premium { border-color: #d4a017; }
 .seed-btn.special { border-color: #6fa8dc; }
+.seed-btn.mythic { border-color: #8a63e8; }
 
 .seed-btn[data-crop="phoenix"]:not(.locked) { animation: phoenixGlow 1.2s infinite alternate; }
 @keyframes phoenixGlow {
@@ -292,6 +298,7 @@ html, body {
   to { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 16px #ffd23f; }
 }
 .seed-btn[data-crop="star"]:not(.locked) { animation: starGlow 1.4s infinite alternate; }
+.seed-btn[data-crop="galactic"]:not(.locked) { animation: starGlow 1.1s infinite alternate; }
 @keyframes starGlow {
   from { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 4px #6f45d9; }
   to { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 16px #b79bff; }

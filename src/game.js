@@ -1,11 +1,14 @@
 import { sound } from './audio.js';
 import { sdk } from './sdk.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
-import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
+import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
-const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1500, 2300, 3300, 4500, 5600, 6800, 8100, 9500];
+const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1500, 2300, 3300, 4500, 5600, 6800, 8100, 9500,
+  12000, 15000, 19000, 24000, 30000, 37000, 45000, 55000, 66000, 80000];
+// Уровни без нового плода или здания: на них игрок получает сундук монет
+const LEVEL_CHESTS = [16, 17, 20, 22, 24];
 const MAX_LEVEL = LEVEL_XP.length - 1;
 // Перед выпуском игры поставь false: отключит служебные адреса ?reset и ?win
 const DEV_TOOLS = true;
@@ -52,6 +55,14 @@ const QUESTS = [
   { stat: 'mill', target: 1, reward: 1000000, text: 'Построй мельницу' },
   { stat: 'earned', target: 20000000, reward: 3000000, text: 'Заработай 20 млн монет' },
   { stat: 'late', target: 1, reward: 5000000, text: 'Построй замок, фонтан или колесо' },
+  { stat: 'earned', target: 100000000, reward: 6000000, text: 'Заработай 100 млн монет' },
+  { stat: 'mythic', target: 1, reward: 20000000, text: 'Получи мифическую грядку' },
+  { stat: 'level', target: 20, reward: 30000000, text: 'Достигни 20 уровня' },
+  { stat: 'earned', target: 1000000000, reward: 60000000, text: 'Заработай 1 млрд монет' },
+  { stat: 'mythic', target: 5, reward: 150000000, text: 'Получи 5 мифических грядок' },
+  { stat: 'earned', target: 5000000000, reward: 300000000, text: 'Заработай 5 млрд монет' },
+  { stat: 'level', target: 25, reward: 500000000, text: 'Достигни 25 уровня' },
+  { stat: 'mythic', target: 10, reward: 1000000000, text: 'Получи 10 мифических грядок' },
 ];
 
 
@@ -81,10 +92,14 @@ const GROWTH = {
   dragon: { kind: 'magic', leaf: '#3fa34d', dark: '#2d7a38', fruit: '#e0267a' },
   phoenix: { kind: 'magic', leaf: '#3fa34d', dark: '#2d7a38', fruit: '#ff7a1a' },
   star: { kind: 'magic', leaf: '#3fa34d', dark: '#2d7a38', fruit: '#6f45d9' },
+  pear: { kind: 'magic', leaf: '#3fa34d', dark: '#2d7a38', fruit: '#e8c33a' },
+  pineapple: { kind: 'magic', leaf: '#3fa34d', dark: '#2d7a38', fruit: '#f5a623' },
+  galactic: { kind: 'magic', leaf: '#3fa34d', dark: '#2d7a38', fruit: '#4d9fff' },
 };
 
 // Свечение вокруг созревших мифических плодов: цвет сияния и искр
 const AURA = {
+  galactic: { inner: '120, 200, 255', outer: '60, 40, 200', sparks: ['#9fe6ff', '#ffffff'] },
   phoenix: { inner: '255, 170, 40', outer: '255, 90, 20', sparks: ['#ffd23f', '#ffffff'] },
   star: { inner: '160, 130, 255', outer: '60, 40, 200', sparks: ['#c9b8ff', '#ffffff'] },
 };
@@ -489,6 +504,7 @@ function shopIconUrl(name) {
     wood: ['#4a2c14', '#8d5b36', '#c08a54'],
     stone: ['#3d4d5e', '#8fa3b8', '#c8d8e8'],
     gold: ['#7a4d00', '#e0a81c', '#ffe68a'],
+    myth: ['#1b0f4a', '#6f45d9', '#c9b8ff'],
   };
   // грядка с ростком; значок в правом нижнем углу: плюс (купить) или стрелка вверх (улучшить)
   const plot = (pal, badge, badgeColor) => {
@@ -526,6 +542,7 @@ function shopIconUrl(name) {
   else if (name === 'golden') plot(PAL.gold, 'plus', '#2ed573');
   else if (name === 'plotup') plot(PAL.stone, 'up', '#2d98da');
   else if (name === 'goldup') plot(PAL.gold, 'up', '#ff8c1a');
+  else if (name === 'mythup') plot(PAL.myth, 'up', '#b06bff');
   else if (name === 'speed') {
     // мешок удобрения с молнией
     shape([[3, 6, 9], [4, 4, 11], [5, 4, 11], [6, 4, 11], [7, 4, 11], [8, 4, 11], [9, 4, 11], [10, 4, 11], [11, 4, 11], [12, 4, 11], [13, 4, 11]], '#e8c98a', '#5a3818');
@@ -637,7 +654,7 @@ class PixelFarm {
   neighborBonus(plot) {
     let n = 0;
     this.plots.forEach((o) => {
-      if (o.premium && Math.abs(o.x - plot.x) + Math.abs(o.y - plot.y) === 1) n += 1;
+      if (o.premium && Math.abs(o.x - plot.x) + Math.abs(o.y - plot.y) === 1) n += o.mythic ? MYTHIC_NEIGHBOR_BONUS / NEIGHBOR_BONUS : 1;
     });
     return n * NEIGHBOR_BONUS;
   }
@@ -648,7 +665,7 @@ class PixelFarm {
   }
 
   plotTier(plot) {
-    return plot.premium ? 2 : plot.upgraded ? 1 : 0;
+    return plot.mythic ? 3 : plot.premium ? 2 : plot.upgraded ? 1 : 0;
   }
 
   // На обычную грядку сажаются обычные культуры, на улучшенную особые (тыква, виноград),
@@ -770,9 +787,69 @@ class PixelFarm {
   }
 
   goldenUpgradeCost() {
+    const n = this.convertedGoldenCount();
+    if (Array.isArray(GOLDEN_UPGRADE_BASE)) {
+      const last = GOLDEN_UPGRADE_BASE[GOLDEN_UPGRADE_BASE.length - 1];
+      return Math.round(GOLDEN_UPGRADE_BASE[n] !== undefined ? GOLDEN_UPGRADE_BASE[n] : last * Math.pow(Number(GOLDEN_UPGRADE_MULT) || 1.1, n - GOLDEN_UPGRADE_BASE.length + 1));
+    }
     const base = Number(GOLDEN_UPGRADE_BASE) || 1500000;
-    const mult = Number(GOLDEN_UPGRADE_MULT) || 1;
-    return Math.round(base * Math.pow(mult, this.convertedGoldenCount()));
+    return Math.round(base * Math.pow(Number(GOLDEN_UPGRADE_MULT) || 1, n));
+  }
+
+  // ---------- Мифические грядки: улучшение золотой ----------
+  mythicCount() {
+    return this.plots.filter((p) => p.mythic).length;
+  }
+
+  mythicCost() {
+    const n = this.mythicCount();
+    return n < MYTHIC_MAX && n < MYTHIC_COSTS.length ? MYTHIC_COSTS[n] : null;
+  }
+
+  canMakeMythic(plot) {
+    return this.level >= MYTHIC_LEVEL && plot.premium && !plot.mythic && this.mythicCount() < MYTHIC_MAX;
+  }
+
+  startMythic() {
+    const cost = this.mythicCost();
+    if (cost === null || !this.plots.some((p) => this.canMakeMythic(p))) return;
+    if (this.coins < cost) {
+      sound.playClick();
+      return;
+    }
+    sound.playClick();
+    this.closeShop();
+    this.upgrading = 'mythic';
+    this.placing = false;
+    this.updateUI();
+    this.resize();
+  }
+
+  makeMythic(plot) {
+    const cost = this.mythicCost();
+    if (cost === null || !this.canMakeMythic(plot) || this.coins < cost) return;
+    this.coins -= cost;
+    plot.mythic = true;
+    plot.premium = true;
+    this.stats.upgrades += 1;
+    this.keepMythic();
+    const { px, py } = this.plotPos(plot);
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, 'МИФИЧЕСКАЯ ГРЯДКА!', '#c9b8ff', 10);
+    this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
+    this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
+    this.buzz(50);
+    sound.playUnlock();
+    this.updateUI();
+    this.resize();
+    this.saveGame();
+  }
+
+  keepMythic() {
+    const cost = this.mythicCost();
+    const left = cost !== null && this.plots.some((p) => this.canMakeMythic(p));
+    if (left && this.coins >= cost) return;
+    this.upgrading = false;
+    if (left) this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
   }
 
   // Золотой можно сделать только синюю (улучшенную) грядку; лимит улучшенных свой: до 10 штук
@@ -1269,6 +1346,12 @@ class PixelFarm {
     }
     await sdk.init();
     await this.loadSave();
+    // Проверка поздней игры: открой игру с адресом вида http://127.0.0.1:5500/?rich (деньги и 20 уровень, перед релизом убрать)
+    if (DEV_TOOLS && (window.location.search || '').includes('rich')) {
+      this.coins = Math.max(this.coins, 5000000000);
+      this.xp = Math.max(this.xp, LEVEL_XP[20]);
+      this.updateUI();
+    }
     this.queuePopups();
     sdk.gameReady(); // сообщаем Яндексу, что игра загружена и можно играть
 
@@ -1466,6 +1549,8 @@ class PixelFarm {
         const h = getPlotAtPos(mx, my);
         if (h && this.upgrading === 'gold') {
           if (this.canMakeGolden(h.plot)) this.makeGolden(h.plot);
+        } else if (h && this.upgrading === 'mythic') {
+          if (this.canMakeMythic(h.plot)) this.makeMythic(h.plot);
         } else if (h && this.canUpgrade(h.plot)) {
           this.upgradePlot(h.plot);
         }
@@ -1521,8 +1606,8 @@ class PixelFarm {
         const need = crop.tier || 0;
         const tier = this.plotTier(plot);
         let msg;
-        if (need > tier) msg = need === 2 ? '⭐ ТОЛЬКО ЗОЛОТЫЕ' : 'НУЖНА УЛУЧШЕННАЯ';
-        else msg = tier === 2 ? '⭐ ТУТ ТОЛЬКО МИФИЧЕСКИЕ' : 'ТУТ ТОЛЬКО ОСОБЫЕ';
+        if (need > tier) msg = need === 3 ? '🌌 ТОЛЬКО МИФИЧЕСКИЕ' : need === 2 ? '⭐ ТОЛЬКО ЗОЛОТЫЕ' : 'НУЖНА УЛУЧШЕННАЯ';
+        else msg = tier === 3 ? '🌌 ТУТ ТОЛЬКО МИФИЧЕСКИЕ' : tier === 2 ? '⭐ ТУТ ТОЛЬКО ЗОЛОТЫЕ' : 'ТУТ ТОЛЬКО ОСОБЫЕ';
         sound.playClick();
         this.addFloatingText(cx, cy, msg, '#ffde59', 9);
         return;
@@ -1626,6 +1711,13 @@ class PixelFarm {
       opened.forEach((c, i) => {
         this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + i * 22, `ОТКРЫТО: ${c.icon} ${c.name}`, '#ffffff', 12);
       });
+      if (LEVEL_CHESTS.includes(this.level)) {
+        const bonus = Math.max(5 * this.priceOf(CROPS.wheat), Math.round(this.incomePerSec() * 90));
+        this.coins += bonus;
+        this.stats.earned += bonus;
+        this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + opened.length * 22, `СУНДУК УРОВНЯ +💰${this.fmtNum(bonus)}`, '#ffd23f', 12);
+        this.flyItem(this.canvas.width / 2, this.canvas.height / 2, '💰', 'coinsVal', 6);
+      }
       this.saveGame();
     }
     this.updateUI();
@@ -1708,7 +1800,7 @@ class PixelFarm {
     });
     // Иконки магазина
     this.shopIcons = {};
-    ['plot', 'golden', 'plotup', 'goldup', 'speed', 'value', 'autoHarvest'].forEach((k) => {
+    ['plot', 'golden', 'plotup', 'goldup', 'mythup', 'speed', 'value', 'autoHarvest'].forEach((k) => {
       this.shopIcons[k] = shopIconUrl(k);
     });
     Object.keys(BUILDINGS).forEach((id) => {
@@ -1870,6 +1962,7 @@ class PixelFarm {
       else if (id === 'golden') this.startPlacing('golden');
       else if (id === 'plotup') this.startUpgrading();
       else if (id === 'goldup') this.startGolden();
+      else if (id === 'mythup') this.startMythic();
       else if (id.startsWith('b:')) this.startPlacingBuilding(id.slice(2));
       else this.buyUpgrade(id);
     });
@@ -1920,7 +2013,7 @@ class PixelFarm {
         `Обычных: ${this.regularCount()} из ${START_PLOTS.length + PLOT_COSTS.length}`,
         'plot', canReg, regMax, regMax ? (regCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(regCost)) +
       '<div class="shop-title">ЗОЛОТЫЕ ГРЯДКИ</div>' +
-      card(ico('golden'), 'Золотая грядка', `Мифические плоды, сама сажает и собирает, +${bonusPct}% роста соседям`,
+      card(ico('golden'), 'Золотая грядка', `Золотые плоды, сама сажает и собирает, +${bonusPct}% роста соседям`,
         `Куплено золотых: ${this.boughtGoldenCount()} из ${GOLDEN_BOUGHT_MAX}`,
         'golden', canGold, goldMax, goldMax ? (goldCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(goldCost));
 
@@ -1942,15 +2035,24 @@ class PixelFarm {
     const blueLeft = this.plots.filter((p) => this.canMakeGolden(p)).length;
     const goldFull = this.convertedGoldenCount() >= GOLDEN_CONV_MAX;
     const canGoldUp = blueLeft > 0 && this.coins >= goldUpCost;
-    let canUps = canPlotUp || canGoldUp;
+    const mythCost = this.mythicCost();
+    const mythLeft = this.plots.filter((p) => p.premium && !p.mythic).length;
+    const mythLocked = this.level < MYTHIC_LEVEL;
+    const mythFull = this.mythicCount() >= MYTHIC_MAX;
+    const canMyth = !mythLocked && !mythFull && mythLeft > 0 && this.coins >= (mythCost || Infinity);
+    const mythLabel = mythFull ? 'МАКС' : mythLocked ? `УР.${MYTHIC_LEVEL}` : mythLeft === 0 ? 'НЕТ ⭐' : '💰' + this.fmtNum(mythCost);
+    let canUps = canPlotUp || canGoldUp || canMyth;
     const upsHtml =
       '<div class="shop-title">ГРЯДКИ</div>' +
       card(ico('plotup'), 'Улучшить грядку', 'Можно сажать тыкву и виноград',
         `Улучшено: ${upgradedCount} из ${this.plots.length - this.boughtGoldenCount()}`,
         'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? 'МАКС' : '💰' + this.fmtNum(upCost)) +
-      card(ico('goldup'), 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, мифические плоды',
+      card(ico('goldup'), 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, золотые плоды',
         `Улучшено до золотых: ${this.convertedGoldenCount()} из ${GOLDEN_CONV_MAX}`,
         'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + this.fmtNum(goldUpCost)) +
+      card(ico('mythup'), 'Улучшить до мифической', `Золотая грядка становится мифической: самые дорогие плоды, +${Math.round(MYTHIC_NEIGHBOR_BONUS * 100)}% роста соседям`,
+        `Мифических: ${this.mythicCount()} из ${MYTHIC_MAX}`,
+        'mythup', canMyth, mythLocked || mythFull || mythLeft === 0, mythLabel, mythLocked ? 'locked' : '') +
       '<div class="shop-title">ХОЗЯЙСТВО</div>' +
       Object.values(UPGRADES).map((u) => {
         const lvl = this.upgrades[u.id];
@@ -2012,6 +2114,7 @@ class PixelFarm {
       btn.classList.toggle('locked', locked);
       btn.classList.toggle('premium', c.tier === 2);
       btn.classList.toggle('special', c.tier === 1);
+      btn.classList.toggle('mythic', c.tier === 3);
       btn.classList.toggle('selected', !locked && this.selectedCrop === c.id);
       btn.classList.toggle('poor', !locked && this.coins < c.seedCost);
       btn.querySelector('.seed-info').textContent = locked ? `УР.${c.levelReq}` : `💰${this.fmt(c.seedCost)}`;
@@ -2025,7 +2128,8 @@ class PixelFarm {
     const gc = this.nextGoldenCost();
     const hasSlot = this.plotSlots().length > 0;
     const canBuyPlot = hasSlot && ((rc !== null && this.coins >= rc) || (gc !== null && this.coins >= gc));
-    const canUpPlot = (this.plots.some((p) => this.canUpgrade(p)) && this.coins >= this.plotUpgradeCost()) ||
+    const canUpPlot = (this.plots.some((p) => this.canMakeMythic(p)) && this.coins >= (this.mythicCost() || Infinity)) ||
+      (this.plots.some((p) => this.canUpgrade(p)) && this.coins >= this.plotUpgradeCost()) ||
       (this.plots.some((p) => this.canMakeGolden(p)) && this.coins >= this.goldenUpgradeCost());
     const canBuyBld = this.buildingSlots().length > 0 && Object.values(BUILDINGS).some((d) => !this.hasBuilding(d.id) && this.level >= d.levelReq && this.coins >= d.cost);
     document.getElementById('shopBtn').classList.toggle('alert', canBuy || canBuyPlot || canUpPlot || canBuyBld);
@@ -2039,6 +2143,8 @@ class PixelFarm {
       const c = this.nextPlotCost(this.placing);
       const what = this.placing === 'golden' ? '⭐ золотой грядки' : 'грядки';
       document.getElementById('placeText').textContent = `Выбери место для ${what} (💰${this.fmtNum(c)})`;
+    } else if (this.upgrading === 'mythic') {
+      document.getElementById('placeText').textContent = `Выбери золотую грядку для мифической (💰${this.fmtNum(this.mythicCost() || 0)})`;
     } else if (this.upgrading === 'gold') {
       document.getElementById('placeText').textContent = `Выбери синюю грядку для золота (💰${this.fmtNum(this.goldenUpgradeCost())})`;
     } else if (this.upgrading) {
@@ -2082,6 +2188,7 @@ class PixelFarm {
         premium: p.premium,
         upgraded: p.upgraded,
         conv: p.conv,
+        mythic: p.mythic,
         lastCrop: p.lastCrop,
       })),
     });
@@ -2154,7 +2261,7 @@ class PixelFarm {
           }
           if (!(Number.isInteger(x) && Number.isInteger(y) && Math.abs(x) <= COORD_LIMIT && Math.abs(y) <= COORD_LIMIT)) return;
           if (loaded.some((l) => l.x === x && l.y === y)) return;
-          const p = { x, y, crop: null, state: 'empty', plantedAt: 0, ripeAt: 0, premium: !!sp.premium, upgraded: !!sp.upgraded, conv: !!sp.conv, lastCrop: CROPS[sp.lastCrop] ? sp.lastCrop : null };
+          const p = { x, y, crop: null, state: 'empty', plantedAt: 0, ripeAt: 0, premium: !!sp.premium || !!sp.mythic, upgraded: !!sp.upgraded, conv: !!sp.conv, mythic: !!sp.mythic, lastCrop: CROPS[sp.lastCrop] ? sp.lastCrop : null };
           if (sp.state !== 'empty' && CROPS[sp.crop]) {
             p.state = sp.state;
             p.crop = sp.crop;
@@ -2206,6 +2313,7 @@ class PixelFarm {
       case 'level': return this.level;
       case 'buildings': return this.buildings.length;
       case 'golden': return this.goldenCount();
+      case 'mythic': return this.mythicCount();
       case 'mill': return this.hasBuilding('mill') ? 1 : 0;
       case 'late': return ['castle', 'fountain', 'wheel'].filter((id) => this.hasBuilding(id)).length;
       default: return this.stats[q.stat] || 0;
@@ -2236,7 +2344,7 @@ class PixelFarm {
     if (i < QUESTS.length) return QUESTS[i];
     // Дальше бесконечно: «Заработай N монет», N каждый раз вдвое больше, награда 6% от N
     const n = i - QUESTS.length + 1;
-    const target = 20000000 * Math.pow(2, n);
+    const target = 20000000000 * Math.pow(2, n);
     return { stat: 'earned', target, reward: Math.round(target * 0.06), text: `Заработай ${this.fmtNum(target)} монет` };
   }
 
@@ -3146,6 +3254,12 @@ class PixelFarm {
       }
     }
 
+    if (this.upgrading === 'mythic' && this.canMakeMythic(plot)) {
+      ctx.strokeStyle = `rgba(183, 155, 255, ${0.5 + 0.5 * Math.sin(now / 250)})`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, S - 4, S - 4);
+    }
+
     if (hovered) this.hoverFrame();
 
     // --- Пустая: показываем выбранные семена ---
@@ -3223,6 +3337,7 @@ class PixelFarm {
       { dark: '#4a2c14', mid: '#8d5b36', light: '#c08a54', shade: '#6e4524', line: '#5e3a1c' },
       { dark: '#3d4d5e', mid: '#8fa3b8', light: '#c8d8e8', shade: '#6c8198', line: '#566b80' },
       { dark: '#7a4d00', mid: '#e0a81c', light: '#ffe68a', shade: '#b07a0a', line: '#a06c00' },
+      { dark: '#1b0f4a', mid: '#6f45d9', light: '#c9b8ff', shade: '#4a2fa8', line: '#341f80' },
     ][tier];
 
     // Тень под грядкой
@@ -3273,7 +3388,7 @@ class PixelFarm {
       ctx.strokeStyle = 'rgba(120, 205, 255, 0.85)';
       ctx.lineWidth = 2;
       ctx.strokeRect(1, 1, S - 2, S - 2);
-    } else {
+    } else if (tier === 2) {
       const gems = ['#e74c3c', '#2d98da', '#2ed573', '#a55eea'];
       [[3, 3], [S - 10, 3], [3, S - 10], [S - 10, S - 10]].forEach(([x, y], i) => {
         R(x, y, 7, 7, '#7a4d00');
@@ -3292,6 +3407,39 @@ class PixelFarm {
       ctx.rect(0, 0, S, S);
       ctx.clip();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.beginPath();
+      ctx.moveTo(p, 0);
+      ctx.lineTo(p + 12, 0);
+      ctx.lineTo(p - 28, S);
+      ctx.lineTo(p - 40, S);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else {
+      // Мифическая: космическая рамка, мерцающие звёзды и холодный блик
+      const gems = ['#7efff5', '#ff7ad9', '#ffd23f', '#9fb4ff'];
+      [[3, 3], [S - 10, 3], [3, S - 10], [S - 10, S - 10]].forEach(([x, y], i) => {
+        R(x, y, 7, 7, '#1b0f4a');
+        R(x + 1, y + 1, 5, 5, gems[i]);
+        R(x + 1, y + 1, 2, 2, '#ffffff');
+      });
+      [24, 48, 72].forEach((v, i) => {
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 300 + i * 2));
+        ctx.fillStyle = `rgba(255, 255, 255, ${tw})`;
+        ctx.fillRect(v, 4, 3, 3);
+        ctx.fillRect(v, S - 7, 3, 3);
+        ctx.fillRect(4, v, 3, 3);
+        ctx.fillRect(S - 7, v, 3, 3);
+      });
+      ctx.strokeStyle = `rgba(183, 155, 255, ${0.75 + 0.25 * Math.sin(now / 400)})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, S - 2, S - 2);
+      const p = ((now / 11) % (S + 260)) - 60;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, S, S);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(190, 235, 255, 0.28)';
       ctx.beginPath();
       ctx.moveTo(p, 0);
       ctx.lineTo(p + 12, 0);
