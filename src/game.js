@@ -460,6 +460,110 @@ function iconUrl(name) {
   return c.toDataURL();
 }
 
+// Пиксельные иконки магазина 16x16 (грядки и улучшения). Рисуются кодом, картинки не нужны.
+function shopIconUrl(name) {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  const g = c.getContext('2d');
+  const r = (x, y, w, h, col) => {
+    g.fillStyle = col;
+    g.fillRect(x, y, w, h);
+  };
+  // фигура из строк [y, x от, x до] с тёмным контуром
+  const shape = (rows, fill, line) => {
+    const set = new Set();
+    rows.forEach(([y, a, b]) => { for (let x = a; x <= b; x++) set.add(`${x},${y}`); });
+    set.forEach((k) => {
+      const [x, y] = k.split(',').map(Number);
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        if (!set.has(`${x + dx},${y + dy}`)) r(x + dx, y + dy, 1, 1, line);
+      });
+    });
+    set.forEach((k) => {
+      const [x, y] = k.split(',').map(Number);
+      r(x, y, 1, 1, fill);
+    });
+  };
+  const PAL = {
+    wood: ['#4a2c14', '#8d5b36', '#c08a54'],
+    stone: ['#3d4d5e', '#8fa3b8', '#c8d8e8'],
+    gold: ['#7a4d00', '#e0a81c', '#ffe68a'],
+  };
+  // грядка с ростком; значок в правом нижнем углу: плюс (купить) или стрелка вверх (улучшить)
+  const plot = (pal, badge, badgeColor) => {
+    r(1, 1, 14, 14, pal[0]);
+    r(2, 2, 12, 12, pal[1]);
+    r(2, 2, 12, 1, pal[2]);
+    r(2, 2, 1, 12, pal[2]);
+    r(3, 3, 10, 10, '#2e1b0e');
+    r(4, 4, 8, 8, '#5b3a22');
+    r(4, 6, 8, 1, '#7a4f2d');
+    r(4, 9, 8, 1, '#7a4f2d');
+    r(4, 11, 8, 1, '#7a4f2d');
+    r(7, 7, 2, 4, '#2d7a38');
+    r(5, 6, 3, 2, '#4cc25c');
+    r(8, 5, 3, 2, '#4cc25c');
+    r(5, 6, 1, 1, '#8be0a0');
+    r(9, 5, 1, 1, '#8be0a0');
+    if (pal === PAL.gold) {
+      r(4, 4, 1, 1, '#fff3a0');
+      r(11, 4, 1, 1, '#fff3a0');
+    }
+    r(9, 9, 7, 7, '#2e1a0e');
+    r(10, 10, 5, 5, badgeColor);
+    if (badge === 'plus') {
+      r(12, 11, 1, 3, '#ffffff');
+      r(11, 12, 3, 1, '#ffffff');
+    } else {
+      r(12, 11, 1, 4, '#ffffff');
+      r(11, 12, 1, 1, '#ffffff');
+      r(13, 12, 1, 1, '#ffffff');
+    }
+  };
+
+  if (name === 'plot') plot(PAL.wood, 'plus', '#2ed573');
+  else if (name === 'golden') plot(PAL.gold, 'plus', '#2ed573');
+  else if (name === 'plotup') plot(PAL.stone, 'up', '#2d98da');
+  else if (name === 'goldup') plot(PAL.gold, 'up', '#ff8c1a');
+  else if (name === 'speed') {
+    // мешок удобрения с молнией
+    shape([[3, 6, 9], [4, 4, 11], [5, 4, 11], [6, 4, 11], [7, 4, 11], [8, 4, 11], [9, 4, 11], [10, 4, 11], [11, 4, 11], [12, 4, 11], [13, 4, 11]], '#e8c98a', '#5a3818');
+    r(5, 3, 6, 1, '#b89440');
+    r(5, 7, 6, 5, '#4cae4f');
+    r(5, 7, 6, 1, '#8be0a0');
+    [[8, 7, 2, 1], [7, 8, 2, 1], [6, 9, 4, 1], [7, 10, 2, 1], [6, 11, 2, 1]].forEach(([x, y, w, h]) => r(x, y, w, h, '#ffd23f'));
+    r(12, 1, 1, 3, '#ffffff');
+    r(11, 2, 3, 1, '#ffffff');
+  } else if (name === 'value') {
+    // самоцвет
+    shape([[4, 6, 9], [5, 4, 11], [6, 3, 12], [7, 3, 12], [8, 4, 11], [9, 5, 10], [10, 6, 9], [11, 7, 8]], '#4cc9f0', '#1e3a6a');
+    r(6, 4, 4, 1, '#9ae8ff');
+    r(4, 5, 8, 1, '#9ae8ff');
+    r(3, 7, 10, 1, '#2d7fd6');
+    r(9, 8, 3, 1, '#2d7fd6');
+    r(8, 9, 2, 1, '#2d7fd6');
+    r(5, 6, 2, 1, '#ffffff');
+    r(12, 1, 1, 3, '#ffffff');
+    r(11, 2, 3, 1, '#ffffff');
+  } else if (name === 'autoHarvest') {
+    // корзина с урожаем
+    r(4, 2, 3, 2, '#4cc25c');
+    r(5, 4, 2, 6, '#f08a1c');
+    r(9, 2, 3, 2, '#4cc25c');
+    r(9, 4, 2, 6, '#f08a1c');
+    r(7, 3, 2, 7, '#f6e05e');
+    r(7, 2, 2, 1, '#fefcbf');
+    shape([[9, 2, 13], [10, 3, 12], [11, 3, 12], [12, 3, 12], [13, 4, 11], [14, 4, 11]], '#c08a54', '#4a2c14');
+    r(3, 9, 10, 1, '#e0a766');
+    r(4, 11, 8, 1, '#8d5b36');
+    r(4, 13, 8, 1, '#8d5b36');
+    r(6, 10, 1, 4, '#8d5b36');
+    r(9, 10, 1, 4, '#8d5b36');
+  }
+  return c.toDataURL();
+}
+
 class PixelFarm {
   constructor() {
     this.canvas = document.getElementById('farmCanvas');
@@ -1272,7 +1376,10 @@ class PixelFarm {
 
     // Фон рисуем один раз и запоминаем; пересобираем только при смене размеров
     const horizon = Math.round(Math.max(70, Math.min(top + 60, h * 0.3)));
-    const key = `${w}x${h}x${horizon}x${this.sceneS}`;
+    // Места зданий на экране: деревья и камни фона там не рисуем, здания стоят на чистой траве
+    const bt = autoTile + gap;
+    this.sceneBlock = this.buildings.map((b) => ({ x: gx + (b.x - minX) * bt, y: gy + (b.y - minY) * bt, w: autoTile, h: autoTile }));
+    const key = `${w}x${h}x${horizon}x${this.sceneS}x` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
     if (key !== this.sceneryKey) {
       this.sceneryKey = key;
       this.horizon = horizon;
@@ -1580,6 +1687,60 @@ class PixelFarm {
       const c = makeFruitSprite(id);
       if (c) this.sprites[id] = c;
     });
+    // Иконки магазина
+    this.shopIcons = {};
+    ['plot', 'golden', 'plotup', 'goldup', 'speed', 'value', 'autoHarvest'].forEach((k) => {
+      this.shopIcons[k] = shopIconUrl(k);
+    });
+    Object.keys(BUILDINGS).forEach((id) => {
+      this.shopIcons['b:' + id] = this.buildingIcon(id);
+    });
+  }
+
+  // Иконка здания для магазина: рисуем здание без подписей, обрезаем пустые поля
+  buildingIcon(id) {
+    const spr = this.bldSprites && this.bldSprites[id];
+    if (!spr) return '';
+    const c = document.createElement('canvas');
+    c.width = BASE;
+    c.height = BASE;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const saved = this.ctx;
+    this.ctx = g;
+    try {
+      g.drawImage(spr, 0, 0, BASE, BASE);
+      if (id === 'fountain') this.drawFountainWater({ boost: 0 }, 300);
+      if (id === 'wheel') this.drawWheelTop({ boost: 0 }, 0);
+      if (id === 'mill') this.drawMillBlades(1870);
+    } finally {
+      this.ctx = saved;
+    }
+    const d = g.getImageData(0, 0, BASE, BASE).data;
+    let x0 = BASE, x1 = -1, y0 = BASE, y1 = -1;
+    for (let y = 0; y < BASE; y++) {
+      for (let x = 0; x < BASE; x++) {
+        if (d[(y * BASE + x) * 4 + 3] > 100) {
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+          y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+      }
+    }
+    if (x1 < 0) return c.toDataURL();
+    const side = Math.max(x1 - x0 + 1, y1 - y0 + 1);
+    const out = document.createElement('canvas');
+    out.width = side;
+    out.height = side;
+    const og = out.getContext('2d');
+    og.imageSmoothingEnabled = false;
+    og.drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, Math.floor((side - (x1 - x0 + 1)) / 2), Math.floor((side - (y1 - y0 + 1)) / 2), x1 - x0 + 1, y1 - y0 + 1);
+    return out.toDataURL();
+  }
+
+  // Картинка-иконка для магазина (HTML)
+  shopIcon(key, cls = 'up-ico') {
+    const url = this.shopIcons && this.shopIcons[key];
+    return url ? `<img class="${cls}" alt="" src="${url}">` : '';
   }
 
   // Рисует спрайт плода в размере size (пиксели остаются чёткими)
@@ -1718,8 +1879,9 @@ class PixelFarm {
     const upLeft = this.plots.filter((p) => this.canUpgrade(p)).length;
     const bonusPct = Math.round(NEIGHBOR_BONUS * 100);
 
-    const card = (icon, name, desc, info, id, can, off, label) => `
-          <div class="up-card">
+    const ico = (k) => this.shopIcon(k);
+    const card = (icon, name, desc, info, id, can, off, label, extra = '') => `
+          <div class="up-card ${extra}">
             <div class="up-icon">${icon}</div>
             <div class="up-body">
               <div class="up-name">${name}</div>
@@ -1734,11 +1896,11 @@ class PixelFarm {
     const canGold = !goldMax && this.coins >= goldCost;
     const plotsHtml =
       '<div class="shop-title">ГРЯДКИ</div>' +
-      card('🟫', 'Новая грядка', 'Ставишь сам, рядом с уже имеющимися',
+      card(ico('plot'), 'Новая грядка', 'Ставишь сам, рядом с уже имеющимися',
         `Обычных: ${this.regularCount()} из ${START_PLOTS.length + PLOT_COSTS.length}`,
         'plot', canReg, regMax, regMax ? (regCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(regCost)) +
-      '<div class="shop-title">⭐ ЗОЛОТЫЕ ГРЯДКИ</div>' +
-      card('⭐', 'Золотая грядка', `Мифические плоды, сама сажает и собирает, +${bonusPct}% роста соседям`,
+      '<div class="shop-title">ЗОЛОТЫЕ ГРЯДКИ</div>' +
+      card(ico('golden'), 'Золотая грядка', `Мифические плоды, сама сажает и собирает, +${bonusPct}% роста соседям`,
         `Куплено золотых: ${this.boughtGoldenCount()} из ${GOLDEN_BOUGHT_MAX}`,
         'golden', canGold, goldMax, goldMax ? (goldCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(goldCost));
 
@@ -1751,7 +1913,7 @@ class PixelFarm {
       const can = !off && this.coins >= def.cost;
       if (can) canBld = true;
       const label = built ? 'ЕСТЬ' : locked ? `УР.${def.levelReq}` : noSlots ? 'НЕТ МЕСТА' : '💰' + this.fmtNum(def.cost);
-      return card(def.icon, def.name, def.desc, built ? 'Построено' : `Открывается с ${def.levelReq} уровня`, 'b:' + def.id, can, off, label);
+      return card(ico('b:' + def.id), def.name, def.desc, built ? 'Построено' : `Открывается с ${def.levelReq} уровня`, 'b:' + def.id, can, off, label, built ? 'built' : locked ? 'locked' : '');
     }).join('');
 
     // Вкладка «Улучшения»
@@ -1763,10 +1925,10 @@ class PixelFarm {
     let canUps = canPlotUp || canGoldUp;
     const upsHtml =
       '<div class="shop-title">ГРЯДКИ</div>' +
-      card('🔷', 'Улучшить грядку', 'Можно сажать тыкву и виноград',
+      card(ico('plotup'), 'Улучшить грядку', 'Можно сажать тыкву и виноград',
         `Улучшено: ${upgradedCount} из ${this.plots.length - this.boughtGoldenCount()}`,
         'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? 'МАКС' : '💰' + this.fmtNum(upCost)) +
-      card('🌟', 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, мифические плоды',
+      card(ico('goldup'), 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, мифические плоды',
         `Улучшено до золотых: ${this.convertedGoldenCount()} из ${GOLDEN_CONV_MAX}`,
         'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + this.fmtNum(goldUpCost)) +
       '<div class="shop-title">ХОЗЯЙСТВО</div>' +
@@ -1776,13 +1938,13 @@ class PixelFarm {
         const cost = this.upgradeCost(u.id);
         const can = !max && this.coins >= cost;
         if (can) canUps = true;
-        return card(u.icon, u.name, u.description, `Уровень ${lvl} из ${u.maxLevel}<br>${this.effectText(u.id)}`,
+        return card(ico(u.id), u.name, u.description, `Уровень ${lvl} из ${u.maxLevel}<br>${this.effectText(u.id)}`,
           u.id, can, max, max ? 'МАКС' : '💰' + this.fmtNum(cost));
       }).join('');
 
     // Вкладки с красной меткой, если на ней можно что-то купить
     const marks = { plots: canReg || canGold, buildings: canBld, upgrades: canUps };
-    const tabs = [['plots', '🟫 Грядки'], ['buildings', '🏠 Здания'], ['upgrades', '⚡ Улучшения']];
+    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' Грядки'], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' Здания'], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' Улучшения']];
     const tabsHtml = '<div class="shop-tabs">' + tabs.map(([id, label]) =>
       `<button class="shop-tab ${tab === id ? 'active' : ''} ${marks[id] ? 'alert' : ''}" data-tab="${id}">${label}</button>`).join('') + '</div>';
 
@@ -2630,7 +2792,10 @@ class PixelFarm {
       if (Math.abs(x - pondX) < prx + 40 && Math.abs(y - pondY) < pry + 40) continue;
       placed.push({ x, y, fn: kinds[Math.floor(rnd() * kinds.length)], k: 0.8 + rnd() * 0.5 });
     }
-    placed.sort((p, q) => p.y - q.y).forEach((p) => p.fn(Math.round(p.x), Math.round(p.y), p.k));
+    // Не рисуем то, что попадает под здания (список остальных объектов от этого не меняется)
+    const blockers = (this.sceneBlock || []).map((q) => ({ x0: q.x / S - 10, y0: q.y / S - 10, x1: (q.x + q.w) / S + 10, y1: (q.y + q.h) / S + 10 }));
+    const hidden = (p) => blockers.some((q) => p.x + 34 * p.k > q.x0 && p.x - 34 * p.k < q.x1 && p.y + 8 > q.y0 && p.y - 72 * p.k < q.y1);
+    placed.filter((p) => !hidden(p)).sort((p, q) => p.y - q.y).forEach((p) => p.fn(Math.round(p.x), Math.round(p.y), p.k));
 
     this.bg = c;
   }
@@ -2699,22 +2864,31 @@ class PixelFarm {
     ctx.restore();
   }
 
-  // Вспаханная земля, тропинка к калитке и забор. Всё повторяет форму построенных грядок и зданий:
-  // там, где клеток нет, виден обычный фон. Под зданиями лужайка (трава фона без деревьев).
+  // Вспаханная земля, тропинка к калитке и забор идут только вокруг грядок.
+  // Здания стоят снаружи забора прямо на траве фона: у них только тень, подсветка травы и пучки.
   drawFarmland() {
     const ctx = this.ctx;
-    const cells = [...this.plots, ...this.buildings];
+    const cells = this.plots;
     if (cells.length === 0) return;
     const t = this.tile;
     const gp = this.gap;
     const H = this.canvas.height;
     const set = new Set(cells.map((c) => `${c.x},${c.y}`));
     const has = (x, y) => set.has(`${x},${y}`);
+    const bset = new Set(this.buildings.map((c) => `${c.x},${c.y}`));
+    const bldAt = (x, y) => bset.has(`${x},${y}`);
     const half = gp / 2;
     const pad = Math.round(t * 0.34);
-    const ext = Math.max(0, pad - half); // насколько земля выступает за клетку
-    const o = Math.round(pad * 0.45); // расстояние забора от края клетки
+    const ext = Math.max(0, pad - half); // насколько земля выступает за грядку
+    const o = Math.round(pad * 0.45); // расстояние забора от края грядки
     const sc = Math.max(0.6, Math.min(t / 96, 1.6));
+    const th = Math.max(3, Math.round(4 * sc)); // толщина планки забора
+    const ps = Math.max(6, Math.round(9 * sc)); // размер столбика
+    const su = Math.max(1, this.sceneS || 1); // «пиксель» травы как на фоне
+    const ob = Math.round(th / 2) + 1; // забор вплотную к зданию (здание снаружи)
+    const extB = ob + 3; // земля у здания почти не выступает
+    const off = (c, dx, dy) => (bldAt(c.x + dx, c.y + dy) ? ob : o);
+    const exOf = (c, dx, dy) => (bldAt(c.x + dx, c.y + dy) ? extB : ext);
     const R = (x, y, ww, hh, col) => {
       ctx.fillStyle = col;
       ctx.fillRect(Math.round(x), Math.round(y), Math.round(ww), Math.round(hh));
@@ -2727,8 +2901,17 @@ class PixelFarm {
       const { px, py } = this.plotPos(c);
       return { x: px - half, y: py - half, w: t + gp, h: t + gp };
     };
+    // Область земли вокруг одной грядки (у здания поменьше)
+    const dirtOf = (c) => {
+      const r = rectOf(c);
+      const eL = exOf(c, -1, 0);
+      const eR = exOf(c, 1, 0);
+      const eU = exOf(c, 0, -1);
+      const eD = exOf(c, 0, 1);
+      return { x: r.x - eL, y: r.y - eU, w: r.w + eL + eR, h: r.h + eU + eD };
+    };
 
-    // Калитка: в нижнем ряду, ближе всего к середине фермы
+    // Калитка: в нижнем ряду грядок, ближе всего к середине фермы
     const maxRow = Math.max(...cells.map((c) => c.y));
     const meanX = cells.reduce((a, c) => a + c.x, 0) / cells.length;
     const bottoms = cells.filter((c) => c.y === maxRow);
@@ -2737,6 +2920,7 @@ class PixelFarm {
     const gateX = gr.x + gr.w / 2;
     const pathW = Math.round(t * 0.9);
     const gate = pathW / 2 + 4;
+    const gateY = gr.y + gr.h + off(gateCell, 0, 1);
 
     // Тропинка вниз от калитки
     const yStart = gr.y + gr.h;
@@ -2747,109 +2931,63 @@ class PixelFarm {
       R(gateX - pathW / 2 + 4 + hsh(i + 50) * pathW * 0.8, yy + 9, 3, 3, '#e2c795');
     }
 
-    // Вспаханная земля только под грядками (под зданиями лужайка)
-    this.plots.forEach((c) => {
-      const r = rectOf(c);
-      R(r.x - ext + 4, r.y - ext + 8, r.w + ext * 2, r.h + ext * 2, 'rgba(0,0,0,0.2)');
+    // Вспаханная земля под каждой грядкой (вместе дают общую форму)
+    cells.forEach((c) => {
+      const d = dirtOf(c);
+      R(d.x + 4, d.y + 8, d.w, d.h, 'rgba(0,0,0,0.2)');
     });
-    this.plots.forEach((c) => {
-      const r = rectOf(c);
-      R(r.x - ext - 4, r.y - ext - 4, r.w + ext * 2 + 8, r.h + ext * 2 + 8, '#6b4a2b');
+    cells.forEach((c) => {
+      const d = dirtOf(c);
+      R(d.x - 4, d.y - 4, d.w + 8, d.h + 8, '#6b4a2b');
     });
-    this.plots.forEach((c) => {
-      const r = rectOf(c);
-      R(r.x - ext, r.y - ext, r.w + ext * 2, r.h + ext * 2, '#a07b4f');
+    cells.forEach((c) => {
+      const d = dirtOf(c);
+      R(d.x, d.y, d.w, d.h, '#a07b4f');
     });
-    this.plots.forEach((c, k) => {
-      const r = rectOf(c);
+    cells.forEach((c, k) => {
+      const d = dirtOf(c);
       for (let i = 0; i < 6; i++) {
-        R(r.x - ext + 6 + hsh(k * 9 + i) * (r.w + ext * 2 - 12), r.y - ext + 6 + hsh(k * 9 + i + 70) * (r.h + ext * 2 - 12), 3, 2, i % 2 ? '#b8946a' : '#7d5c38');
+        R(d.x + 6 + hsh(k * 9 + i) * (d.w - 12), d.y + 6 + hsh(k * 9 + i + 70) * (d.h - 12), 3, 2, i % 2 ? '#b8946a' : '#7d5c38');
       }
     });
 
-    // Лужайка под зданиями: ровная трава своего цвета, тень под зданием и мягкий «рваный» край
-    const GR = '#6eb767';
-    const GD = '#4f9a4a';
-    const su = Math.max(1, this.sceneS || 1); // толщина «пикселя» травы как на фоне
+    // Здания стоят на траве: подсветка травы, тень и пучки с цветами у основания
+    const oval = (cx, cy, rx, ry, col, st) => {
+      for (let yy = -ry; yy <= ry; yy += st) {
+        const hw = rx * Math.sqrt(Math.max(0, 1 - (yy * yy) / (ry * ry)));
+        R(cx - hw, cy + yy, hw * 2, st, col);
+      }
+    };
+    const petals = ['#ffffff', '#ffd166', '#ff8fa3', '#9fd3ff'];
     this.buildings.forEach((b) => {
       const r = rectOf(b);
-      const L = has(b.x - 1, b.y);
-      const Rr = has(b.x + 1, b.y);
-      const U = has(b.x, b.y - 1);
-      const D = has(b.x, b.y + 1);
-      const x0 = Math.round(r.x - (L ? 0 : ext));
-      const y0 = Math.round(r.y - (U ? 0 : ext));
-      const x1 = Math.round(r.x + r.w + (Rr ? 0 : ext));
-      const y1 = Math.round(r.y + r.h + (D ? 0 : ext));
-      const w = x1 - x0;
-      const h = y1 - y0;
       const sd = b.x * 31 + b.y * 17 + 5;
-
-      // трава: светлые пятна и пучки (всегда одинаковые для этой клетки)
-      R(x0, y0, w, h, GR);
-      for (let i = 0; i < 4; i++) {
-        R(x0 + hsh(sd + i) * Math.max(1, w - 30 * su), y0 + hsh(sd + i + 30) * Math.max(1, h - 10 * su), (14 + hsh(sd + i + 60) * 14) * su, 6 * su, '#78c271');
-      }
-      for (let i = 0; i < 6; i++) {
-        const tx = x0 + 6 * su + hsh(sd + i + 90) * Math.max(1, w - 18 * su);
-        const ty = y0 + 6 * su + hsh(sd + i + 120) * Math.max(1, h - 22 * su);
-        R(tx, ty, 2 * su, 5 * su, GD);
-        R(tx - 3 * su, ty + 2 * su, 2 * su, 3 * su, GD);
-        R(tx + 3 * su, ty + su, 2 * su, 4 * su, GD);
+      const bcx = r.x + r.w / 2;
+      const bcy = r.y + r.h * 0.8;
+      oval(bcx, bcy, t * 0.5, t * 0.17, 'rgba(70, 140, 70, 0.4)', 2 * su); // чуть более густая трава под зданием
+      oval(bcx, bcy + t * 0.02, t * 0.42, t * 0.075, 'rgba(0, 0, 0, 0.16)', 2 * su); // тень
+      for (let i = 0; i < 7; i++) {
+        const tx = r.x + 4 * su + hsh(sd + i) * (r.w - 14 * su);
+        const ty = r.y + r.h * 0.76 + hsh(sd + i + 40) * r.h * 0.17;
+        R(tx, ty, 2 * su, 5 * su, '#4f9a4a');
+        R(tx - 3 * su, ty + 2 * su, 2 * su, 3 * su, '#4f9a4a');
+        R(tx + 3 * su, ty + su, 2 * su, 4 * su, '#4f9a4a');
         R(tx + su, ty, su, 2 * su, '#8fd68a');
       }
-
-      // мягкая тень под зданием
-      const scx = r.x + r.w / 2;
-      const scy = r.y + r.h * 0.8;
-      const srx = t * 0.44;
-      const sry = t * 0.09;
-      for (let yy = -sry; yy <= sry; yy += 2 * su) {
-        const hw = srx * Math.sqrt(Math.max(0, 1 - (yy * yy) / (sry * sry)));
-        R(scx - hw, scy + yy, hw * 2, 2 * su, 'rgba(0, 0, 0, 0.13)');
-      }
-
-      // край: где рядом грядка, тёмная земля и пучки травы над ней; снаружи просто пучки
-      const isPlot = (dx, dy) => this.plots.some((p) => p.x === b.x + dx && p.y === b.y + dy);
-      const blades = (horizontal, fixed, from, to, dir, seed) => {
-        const step = 4 * su;
-        for (let p = from, i = 0; p < to; p += step, i++) {
-          const len = Math.min(step, to - p);
-          const bl = (2 + Math.floor(hsh(seed + i) * 4)) * su;
-          if (horizontal) {
-            const y = dir < 0 ? fixed - bl : fixed;
-            R(p, y, len, bl, GR);
-            R(p, dir < 0 ? y : y + bl - su, len, su, GD);
-          } else {
-            const x = dir < 0 ? fixed - bl : fixed;
-            R(x, p, bl, len, GR);
-            R(dir < 0 ? x : x + bl - su, p, su, len, GD);
-          }
-        }
-      };
-      const isBld = (dx, dy) => this.buildings.some((q) => q.x === b.x + dx && q.y === b.y + dy);
-      const soil = '#6b4a2b';
-      if (!isBld(0, -1)) {
-        if (isPlot(0, -1)) R(x0, y0 - 3 * su, w, 3 * su, soil);
-        blades(true, y0, x0, x1, -1, sd + 200);
-      }
-      if (!isBld(0, 1)) {
-        if (isPlot(0, 1)) R(x0, y1, w, 3 * su, soil);
-        blades(true, y1, x0, x1, 1, sd + 300);
-      }
-      if (!isBld(-1, 0)) {
-        if (isPlot(-1, 0)) R(x0 - 3 * su, y0, 3 * su, h, soil);
-        blades(false, x0, y0, y1, -1, sd + 400);
-      }
-      if (!isBld(1, 0)) {
-        if (isPlot(1, 0)) R(x1, y0, 3 * su, h, soil);
-        blades(false, x1, y0, y1, 1, sd + 500);
+      for (let i = 0; i < 3; i++) {
+        const fx = Math.round(r.x + 6 * su + hsh(sd + i + 70) * (r.w - 18 * su));
+        const fy = Math.round(r.y + r.h * 0.8 + hsh(sd + i + 100) * r.h * 0.13);
+        const col = petals[Math.floor(hsh(sd + i + 130) * petals.length)];
+        R(fx, fy + 4 * su, su, 3 * su, '#3f8f45');
+        R(fx - 2 * su, fy, 2 * su, 2 * su, col);
+        R(fx + 2 * su, fy, 2 * su, 2 * su, col);
+        R(fx, fy - 2 * su, 2 * su, 2 * su, col);
+        R(fx, fy + 2 * su, 2 * su, 2 * su, col);
+        R(fx, fy, 2 * su, 2 * su, '#ffd166');
       }
     });
 
-    // Забор по внешнему краю формы
-    const th = Math.max(3, Math.round(4 * sc));
-    const ps = Math.max(6, Math.round(9 * sc));
+    // Забор по внешнему краю грядок (у здания вплотную)
     const rail = (x, y, ww, hh) => {
       if (ww <= 0 || hh <= 0) return;
       R(x + 2, y + 3, ww, hh, 'rgba(0,0,0,0.22)');
@@ -2863,19 +3001,30 @@ class PixelFarm {
       R(x - ps / 2 + 1, y - ps / 2 + 1, ps - 2, ps - 2, '#c99a5b');
       R(x - ps / 2 + 1, y - ps / 2 + 1, ps - 2, 2, cap || '#e8c48a');
     };
-    // как продлевать забор на углу: нет соседа = продлеваем, внутренний угол = укорачиваем
-    const ex = (side, diag) => (!side ? o : diag ? -o : 0);
+    // Концы стен: нет соседа = выступ наружу, внутренний угол = короче
+    const endH = (c, r, dxEnd, dy) => {
+      const side = has(c.x + dxEnd, c.y);
+      const diag = has(c.x + dxEnd, c.y + dy);
+      const x = dxEnd < 0 ? r.x : r.x + r.w;
+      if (!side) return x + dxEnd * off(c, dxEnd, 0);
+      if (diag) return x - dxEnd * off({ x: c.x + dxEnd, y: c.y + dy }, -dxEnd, 0);
+      return x;
+    };
+    const endV = (c, r, dyEnd, dx) => {
+      const side = has(c.x, c.y + dyEnd);
+      const diag = has(c.x + dx, c.y + dyEnd);
+      const y = dyEnd < 0 ? r.y : r.y + r.h;
+      if (!side) return y + dyEnd * off(c, 0, dyEnd);
+      if (diag) return y - dyEnd * off({ x: c.x + dx, y: c.y + dyEnd }, 0, -dyEnd);
+      return y;
+    };
     const segs = [];
     cells.forEach((c) => {
       const r = rectOf(c);
-      const L = has(c.x - 1, c.y);
-      const Rr = has(c.x + 1, c.y);
-      const U = has(c.x, c.y - 1);
-      const D = has(c.x, c.y + 1);
-      if (!U) segs.push({ h: true, a: r.y - o, p0: r.x - ex(L, has(c.x - 1, c.y - 1)), p1: r.x + r.w + ex(Rr, has(c.x + 1, c.y - 1)) });
-      if (!D) segs.push({ h: true, a: r.y + r.h + o, p0: r.x - ex(L, has(c.x - 1, c.y + 1)), p1: r.x + r.w + ex(Rr, has(c.x + 1, c.y + 1)), gate: c === gateCell });
-      if (!L) segs.push({ h: false, a: r.x - o, p0: r.y - ex(U, has(c.x - 1, c.y - 1)), p1: r.y + r.h + ex(D, has(c.x - 1, c.y + 1)) });
-      if (!Rr) segs.push({ h: false, a: r.x + r.w + o, p0: r.y - ex(U, has(c.x + 1, c.y - 1)), p1: r.y + r.h + ex(D, has(c.x + 1, c.y + 1)) });
+      if (!has(c.x, c.y - 1)) segs.push({ h: true, a: r.y - off(c, 0, -1), p0: endH(c, r, -1, -1), p1: endH(c, r, 1, -1) });
+      if (!has(c.x, c.y + 1)) segs.push({ h: true, a: r.y + r.h + off(c, 0, 1), p0: endH(c, r, -1, 1), p1: endH(c, r, 1, 1), gate: c === gateCell });
+      if (!has(c.x - 1, c.y)) segs.push({ h: false, a: r.x - off(c, -1, 0), p0: endV(c, r, -1, -1), p1: endV(c, r, 1, -1) });
+      if (!has(c.x + 1, c.y)) segs.push({ h: false, a: r.x + r.w + off(c, 1, 0), p0: endV(c, r, -1, 1), p1: endV(c, r, 1, 1) });
     });
     const posts = new Map();
     segs.forEach((sg) => {
@@ -2898,8 +3047,8 @@ class PixelFarm {
       }
     });
     posts.forEach(([x, y]) => post(x, y));
-    post(gateX - gate, gr.y + gr.h + o, '#ffd166');
-    post(gateX + gate, gr.y + gr.h + o, '#ffd166');
+    post(gateX - gate, gateY, '#ffd166');
+    post(gateX + gate, gateY, '#ffd166');
   }
 
   // Рисует одну грядку в координатах 96x96 (масштаб задаётся снаружи)

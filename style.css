@@ -335,7 +335,23 @@ html, body {
   padding: 10px;
   margin-bottom: 10px;
 }
-.up-icon { font-size: 30px; line-height: 1; }
+/* Иконка в карточке магазина: пиксельная картинка в рамке-плитке */
+.up-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#fff8e7, #f0dfb8);
+  border: 3px solid #c9a97a;
+  box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff;
+}
+.up-ico { width: 46px; height: 46px; object-fit: contain; image-rendering: pixelated; display: block; }
+.tab-ico { width: 1.7em; height: 1.7em; object-fit: contain; image-rendering: pixelated; vertical-align: middle; margin-right: 4px; }
+.up-card.locked .up-icon { filter: grayscale(1); opacity: 0.55; }
+.up-card.built { border-color: #7bed9f; }
+.up-card.built .up-icon { background: linear-gradient(#e6ffe9, #c4f0cc); border-color: #7bed9f; }
 .up-body { flex: 1; min-width: 0; }
 .up-name { font-size: 10px; color: #4a3525; margin-bottom: 6px; }
 .up-desc { font-size: 8px; color: #8c6239; line-height: 1.5; margin-bottom: 6px; }
@@ -542,4 +558,10 @@ html, body {
 @media (max-height: 340px) and (orientation: landscape) {
   :root { --seed-w: calc(var(--u) * 37); }
   .seed-bar { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* Телефон лёжа: иконки магазина компактнее */
+@media (max-height: 560px) and (orientation: landscape) {
+  .up-icon { width: 44px; height: 44px; }
+  .up-ico { width: 36px; height: 36px; }
 }
