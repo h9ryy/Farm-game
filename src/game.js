@@ -1,14 +1,14 @@
 import { sound } from './audio.js';
 import { sdk } from './sdk.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
-import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
+import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
 const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1500, 2300, 3300, 4500, 5600, 6800, 8100, 9500,
   12000, 15000, 19000, 24000, 30000, 37000, 45000, 55000, 66000, 80000];
 // Уровни без нового плода или здания: на них игрок получает сундук монет
-const LEVEL_CHESTS = [16, 17, 20, 22, 24];
+const LEVEL_CHESTS = [21, 24];
 const MAX_LEVEL = LEVEL_XP.length - 1;
 // Перед выпуском игры поставь false: отключит служебные адреса ?reset и ?win
 const DEV_TOOLS = true;
@@ -543,7 +543,19 @@ function shopIconUrl(name) {
   else if (name === 'plotup') plot(PAL.stone, 'up', '#2d98da');
   else if (name === 'goldup') plot(PAL.gold, 'up', '#ff8c1a');
   else if (name === 'mythup') plot(PAL.myth, 'up', '#b06bff');
-  else if (name === 'speed') {
+  else if (name === 'wisdom') {
+    // книга мудрости
+    shape([[3, 3, 12], [4, 3, 12], [5, 3, 12], [6, 3, 12], [7, 3, 12], [8, 3, 12], [9, 3, 12], [10, 3, 12], [11, 3, 12], [12, 3, 12]], '#3b8fe0', '#1e3a6a');
+    r(3, 3, 1, 10, '#2468b0');
+    r(4, 4, 8, 8, '#2d78d0');
+    r(4, 4, 8, 1, '#7cc4ff');
+    r(6, 6, 4, 4, '#ffd23f');
+    r(7, 5, 2, 6, '#ffd23f');
+    r(5, 7, 6, 2, '#ffd23f');
+    r(7, 7, 2, 2, '#fff3a0');
+    r(12, 1, 1, 3, '#ffffff');
+    r(11, 2, 3, 1, '#ffffff');
+  } else if (name === 'speed') {
     // мешок удобрения с молнией
     shape([[3, 6, 9], [4, 4, 11], [5, 4, 11], [6, 4, 11], [7, 4, 11], [8, 4, 11], [9, 4, 11], [10, 4, 11], [11, 4, 11], [12, 4, 11], [13, 4, 11]], '#e8c98a', '#5a3818');
     r(5, 3, 6, 1, '#b89440');
@@ -579,6 +591,131 @@ function shopIconUrl(name) {
     r(9, 10, 1, 4, '#8d5b36');
   }
   return c.toDataURL();
+}
+
+// Спрайты новых зданий 32x32: Академия, Обсерватория, Биржа, Башня алхимика и основание космического колеса.
+// Рисуются кодом (прямоугольники с тёмным контуром).
+function makeBuildingSprite(id) {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const g = c.getContext('2d');
+  const K = '#2e1a0e';
+  const r = (x, y, w, h, col) => {
+    g.fillStyle = col;
+    g.fillRect(x, y, w, h);
+  };
+  // фигура из строк [y, x от, x до] с контуром
+  const shape = (rows, fill, line = K) => {
+    const set = new Set();
+    rows.forEach(([y, a, b]) => { for (let x = a; x <= b; x++) set.add(`${x},${y}`); });
+    set.forEach((k) => {
+      const [x, y] = k.split(',').map(Number);
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        if (!set.has(`${x + dx},${y + dy}`)) r(x + dx, y + dy, 1, 1, line);
+      });
+    });
+    set.forEach((k) => {
+      const [x, y] = k.split(',').map(Number);
+      r(x, y, 1, 1, fill);
+    });
+  };
+  const range = (y0, y1, a, b) => { const out = []; for (let y = y0; y <= y1; y++) out.push([y, a, b]); return out; };
+  const ground = () => {
+    r(3, 28, 26, 2, 'rgba(0,0,0,0.22)');
+    r(6, 30, 20, 1, 'rgba(0,0,0,0.22)');
+  };
+
+  if (id === 'academy') {
+    ground();
+    shape([[26, 5, 26], [27, 3, 28]], '#b8bec6');
+    shape(range(14, 25, 6, 25), '#efe7d2');
+    [8, 12, 19, 23].forEach((x) => { r(x, 14, 2, 11, '#ffffff'); r(x + 1, 14, 1, 11, '#d6d0be'); });
+    shape(range(18, 25, 14, 17), '#5a3818');
+    r(16, 22, 1, 1, '#ffd23f');
+    shape([[5, 13, 18], [6, 11, 20], [7, 9, 22], [8, 7, 24], [9, 5, 26], [10, 4, 27], [11, 4, 27], [12, 4, 27], [13, 5, 26]], '#3b8fe0');
+    r(5, 13, 22, 1, '#2468b0');
+    r(14, 6, 4, 1, '#7cc4ff');
+    r(15, 7, 2, 1, '#ffd23f');
+    r(14, 8, 4, 2, '#ffd23f');
+    r(15, 10, 2, 1, '#ffd23f');
+    shape([[3, 15, 16], [4, 15, 16]], '#ffd23f');
+  } else if (id === 'observatory') {
+    ground();
+    shape(range(15, 27, 8, 23), '#c9ced6');
+    [[8, 18, 16], [8, 22, 16]].forEach(([x, y, w]) => r(x, y, w, 1, '#a4a9b2'));
+    r(12, 15, 1, 3, '#a4a9b2');
+    r(18, 19, 1, 3, '#a4a9b2');
+    r(11, 23, 1, 4, '#a4a9b2');
+    shape(range(22, 27, 14, 17), '#5a3818');
+    r(11, 18, 2, 3, '#ffd23f');
+    r(19, 18, 2, 3, '#ffd23f');
+    // труба телескопа
+    for (let i = 0; i <= 8; i++) r(16 + i, 9 - i, 4, 4, K);
+    for (let i = 0; i <= 8; i++) r(17 + i, 10 - i, 2, 2, '#d0d4da');
+    r(23, 4, 2, 2, '#ffd23f');
+    shape([[6, 12, 19], [7, 10, 21], [8, 9, 22], [9, 8, 23], [10, 8, 23], [11, 8, 23], [12, 8, 23], [13, 8, 23], [14, 8, 23]], '#3d4fa8');
+    r(10, 8, 2, 2, '#7a8ee0');
+    r(12, 11, 1, 1, '#fff3a0');
+    r(18, 9, 1, 1, '#fff3a0');
+    r(15, 12, 1, 1, '#fff3a0');
+    r(20, 12, 1, 1, '#fff3a0');
+    for (let i = 0; i <= 8; i++) r(17 + i, 10 - i, 2, 2, '#d0d4da');
+    r(23, 4, 2, 2, '#ffd23f');
+  } else if (id === 'exchange') {
+    ground();
+    shape([[26, 4, 27], [27, 2, 29]], '#b8bec6');
+    shape(range(15, 25, 5, 26), '#e9e2cf');
+    [7, 12, 18, 23].forEach((x) => { r(x, 15, 2, 11, '#ffffff'); r(x + 1, 15, 1, 11, '#d6d0be'); });
+    shape([[19, 15, 16], [20, 14, 17], [21, 14, 17], [22, 14, 17], [23, 14, 17], [24, 14, 17], [25, 14, 17]], '#8a8f98');
+    r(15, 21, 2, 2, '#ffd23f');
+    shape([[6, 14, 17], [7, 12, 19], [8, 10, 21], [9, 8, 23], [10, 6, 25], [11, 4, 27], [12, 4, 27], [13, 4, 27], [14, 5, 26]], '#2d9b4a');
+    r(4, 13, 24, 1, '#1f7a38');
+    shape([[8, 14, 17], [9, 13, 18], [10, 13, 18], [11, 14, 17]], '#ffd23f');
+    r(15, 9, 2, 1, '#fff3a0');
+    r(15, 10, 1, 1, '#e0a81c');
+  } else if (id === 'alchemist') {
+    ground();
+    shape(range(12, 27, 9, 22), '#8a5bd0');
+    [16, 20, 24].forEach((y) => r(9, y, 14, 1, '#6a3fb0'));
+    r(13, 12, 1, 4, '#6a3fb0');
+    r(18, 17, 1, 3, '#6a3fb0');
+    r(12, 21, 1, 3, '#6a3fb0');
+    shape(range(23, 27, 14, 17), '#5a3818');
+    shape([[15, 14, 17], [16, 13, 18], [17, 13, 18], [18, 13, 18], [19, 14, 17]], '#7efff5');
+    r(14, 16, 1, 1, '#ffffff');
+    shape([[2, 15, 16], [3, 14, 17], [4, 13, 18], [5, 12, 19], [6, 11, 20], [7, 10, 21], [8, 8, 23], [9, 7, 24], [10, 7, 24], [11, 7, 24]], '#3b2a8a');
+    r(15, 5, 2, 2, '#ffd23f');
+    r(10, 9, 12, 1, '#5a3fb0');
+    // колба сбоку
+    shape(range(22, 27, 4, 8), '#7efff5');
+    r(5, 19, 2, 3, '#7efff5');
+    r(5, 18, 2, 1, '#c08a54');
+    r(5, 24, 3, 2, '#b06bff');
+    r(6, 16, 1, 1, '#ffffff');
+    r(5, 14, 1, 1, '#c9b8ff');
+    r(24, 20, 1, 1, '#ffffff');
+    r(26, 17, 1, 1, '#c9b8ff');
+  } else if (id === 'wheel') {
+    // основание космического колеса: платформа и опоры, само колесо рисуется поверх
+    ground();
+    shape([[26, 4, 27], [27, 3, 28]], '#3a2a7a');
+    r(4, 26, 24, 1, '#b79bff');
+    r(8, 27, 1, 1, '#ffffff');
+    r(14, 27, 1, 1, '#7efff5');
+    r(21, 27, 1, 1, '#ffffff');
+    for (let y = 15; y <= 25; y++) {
+      const d = Math.round((y - 14) * 0.7);
+      r(16 - d - 1, y, 4, 1, K);
+      r(16 + d - 2, y, 4, 1, K);
+    }
+    for (let y = 15; y <= 25; y++) {
+      const d = Math.round((y - 14) * 0.7);
+      r(16 - d, y, 2, 1, '#b79bff');
+      r(16 + d - 1, y, 2, 1, '#b79bff');
+    }
+  }
+  return c;
 }
 
 class PixelFarm {
@@ -620,6 +757,7 @@ class PixelFarm {
     this.upgrading = false; // режим выбора грядки для улучшения
     this.buildings = []; // здания: { id, x, y, t, ... }
     this.bee = null; // пчела с пасеки
+    this.star = null; // падающая звезда из обсерватории
     this.valueLog = []; // стоимость собранного урожая (для расчёта дохода)
     this.sprites = {}; // пиксельные спрайты мифических плодов
 
@@ -693,7 +831,25 @@ class PixelFarm {
   }
 
   priceOf(crop) {
-    return Math.round(crop.sellPrice * (1 + UPGRADES.value.effectPerLevel * this.upgrades.value));
+    const exchange = this.hasBuilding('exchange') ? 1 + BUILDING_SETTINGS.exchangeBonus * this.bpow('exchange') : 1;
+    return Math.round(crop.sellPrice * (1 + UPGRADES.value.effectPerLevel * this.upgrades.value) * exchange);
+  }
+
+  // Сила здания по его уровню: уровень 1 = ×1, 2 = ×1.5, 3 = ×2
+  bpow(id) {
+    const b = this.getBuilding(id);
+    return 1 + BUILDING_SETTINGS.levelPower * ((b && b.lvl ? b.lvl : 1) - 1);
+  }
+
+  // Во сколько раз больше опыта за сбор: мельница и «Мудрость»
+  xpMult() {
+    const mill = this.hasBuilding('mill') ? 1 + BUILDING_SETTINGS.millXp * this.bpow('mill') : 1;
+    return mill * (1 + UPGRADES.wisdom.effectPerLevel * this.upgrades.wisdom);
+  }
+
+  // Сколько опыта даёт один сбор самой дорогой доступной культуры
+  xpPerHarvest() {
+    return Math.round(this.xpOf(this.bestCrop()) * this.xpMult());
   }
 
   hasBuilding(id) {
@@ -708,7 +864,7 @@ class PixelFarm {
 
   // Сундук замка: несколько секунд дохода, но не меньше трёх пшениц
   chestValue() {
-    return Math.max(3 * this.priceOf(CROPS.wheat), Math.round(this.incomePerSec() * BUILDING_SETTINGS.castleSeconds));
+    return Math.round(Math.max(3 * this.priceOf(CROPS.wheat), Math.round(this.incomePerSec() * BUILDING_SETTINGS.castleSeconds)) * this.bpow('castle'));
   }
 
   getBuilding(id) {
@@ -1036,7 +1192,7 @@ class PixelFarm {
     const def = BUILDINGS[id];
     if (!def || this.hasBuilding(id) || this.coins < def.cost) return;
     this.coins -= def.cost;
-    const b = { id, x, y, t: 0 };
+    const b = { id, x, y, t: 0, lvl: 1 };
     if (id === 'coop') {
       b.eggs = 0;
       b.made = 0; // сколько яиц уже снесено
@@ -1046,7 +1202,8 @@ class PixelFarm {
     }
     if (id === 'shop') b.orders = [];
     if (id === 'castle') b.chest = false;
-    if (id === 'fountain' || id === 'wheel') b.boost = 0;
+    if (id === 'fountain' || id === 'wheel' || id === 'alchemist') b.boost = 0;
+    if (id === 'academy') b.scroll = false;
     this.buildings.push(b);
     this.placing = false;
     if (id === 'wheel' && !this.gameWon) {
@@ -1072,12 +1229,30 @@ class PixelFarm {
     const pool = all.slice(-S.orderPool); // самые дорогие из доступных
     const crop = pool[Math.floor(Math.random() * pool.length)];
     const qty = S.orderQtyMin + Math.floor(Math.random() * (S.orderQtyMax - S.orderQtyMin + 1));
-    return { crop: crop.id, qty, reward: Math.round(qty * this.priceOf(crop) * BUILDING_SETTINGS.orderBonus) };
+    return { crop: crop.id, qty, reward: Math.round(qty * this.priceOf(crop) * BUILDING_SETTINGS.orderBonus * this.bpow('shop')) };
   }
 
   onBuildingClick(b, cx, cy) {
     sound.ensureContext();
     const def = BUILDINGS[b.id];
+    if (b.id === 'academy') {
+      if (b.scroll) {
+        const xp = Math.round(this.xpPerHarvest() * BUILDING_SETTINGS.academyHarvests * this.bpow('academy'));
+        const before = this.level;
+        b.scroll = false;
+        this.xp += xp;
+        sound.playUnlock();
+        this.buzz(25);
+        this.addFloatingText(cx, cy, `СВИТОК! +${this.fmtNum(xp)} ОПЫТА`, '#9fe6ff', 11);
+        this.spawnHarvestParticles(cx, cy);
+        this.checkLevelUp(before);
+        this.updateUI();
+      } else {
+        sound.playClick();
+        this.addFloatingText(cx, cy, 'СВИТОК СКОРО', '#ffffff', 10);
+      }
+      return;
+    }
     if (b.id === 'castle') {
       if (b.chest) {
         const reward = this.chestValue();
@@ -1099,7 +1274,7 @@ class PixelFarm {
     if (b.id === 'coop') {
       if (b.eggs > 0) {
         const golden = b.goldenReady;
-        const reward = b.eggs * this.eggValue() + (golden ? BUILDING_SETTINGS.goldenEggBonus : 0);
+        const reward = Math.round((b.eggs * this.eggValue() + (golden ? BUILDING_SETTINGS.goldenEggBonus : 0)) * this.bpow('coop'));
         if (golden) {
           b.goldenReady = false;
           b.goldenDone = true;
@@ -1152,14 +1327,76 @@ class PixelFarm {
     this.bee = { t: 0, dur: 7, x: -30, y: 0, y0: this.gridY + Math.random() * this.boxRows * (this.tile + this.gap) };
   }
 
+  // Падающая звезда из обсерватории: летит через поле, её нужно поймать
+  spawnStar() {
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    this.star = {
+      t: 0,
+      dur: 6.5,
+      x0: W * (0.55 + Math.random() * 0.4),
+      y0: -20,
+      x1: W * (0.05 + Math.random() * 0.35),
+      y1: H * (0.6 + Math.random() * 0.25),
+      x: -100,
+      y: -100,
+    };
+    sound.playTone(1175, 'triangle', 0.1, 0.07);
+  }
+
+  tapStar() {
+    const p = this.bpow('observatory');
+    const coins = Math.round(Math.max(3 * this.priceOf(CROPS.wheat), this.incomePerSec() * BUILDING_SETTINGS.starSeconds) * p);
+    const xp = Math.round(this.xpPerHarvest() * BUILDING_SETTINGS.starHarvests * p);
+    const before = this.level;
+    this.coins += coins;
+    this.stats.earned += coins;
+    this.xp += xp;
+    sound.playUnlock();
+    this.buzz(30);
+    this.addFloatingText(this.star.x, this.star.y, `ЗВЕЗДА! +💰${this.fmtNum(coins)}`, '#ffd23f', 11);
+    this.addFloatingText(this.star.x, this.star.y + 22, `+${this.fmtNum(xp)} ОПЫТА`, '#9fe6ff', 10);
+    this.spawnHarvestParticles(this.star.x, this.star.y);
+    this.spawnHarvestParticles(this.star.x, this.star.y);
+    this.flyItem(this.star.x, this.star.y, '💰', 'coinsVal', 6);
+    this.star = null;
+    this.checkLevelUp(before);
+    this.updateUI();
+  }
+
+  // Улучшение здания (до BUILDING_LEVEL_MAX уровня): сила эффекта растёт
+  upgradeBuilding(id) {
+    const b = this.getBuilding(id);
+    const def = BUILDINGS[id];
+    if (!b || !def) return;
+    const lvl = b.lvl || 1;
+    if (lvl >= BUILDING_LEVEL_MAX) return;
+    const cost = Math.round(def.cost * BUILDING_LEVEL_COSTS[lvl - 1]);
+    if (this.coins < cost) {
+      sound.playClick();
+      return;
+    }
+    this.coins -= cost;
+    b.lvl = lvl + 1;
+    const { px, py } = this.plotPos(b);
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, `${def.name.toUpperCase()}: УР.${b.lvl}!`, '#ffd23f', 10);
+    this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
+    this.buzz(30);
+    sound.playUnlock();
+    this._shopKey = '';
+    this.updateUI();
+    this.saveGame();
+  }
+
   tapBee() {
-    const boost = BUILDING_SETTINGS.beeBoost * 1000;
+    const beeSec = BUILDING_SETTINGS.beeBoost * this.bpow('apiary');
+    const boost = beeSec * 1000;
     this.plots.forEach((p) => {
       if (p.state === 'growing') p.plantedAt -= boost;
     });
     sound.playHarvest();
     this.buzz(25);
-    this.addFloatingText(this.bee.x, this.bee.y, `РОСТ +${BUILDING_SETTINGS.beeBoost} с!`, '#ffde59', 11);
+    this.addFloatingText(this.bee.x, this.bee.y, `РОСТ +${Math.round(beeSec)} с!`, '#ffde59', 11);
     this.spawnHarvestParticles(this.bee.x, this.bee.y);
     this.bee = null;
   }
@@ -1195,9 +1432,30 @@ class PixelFarm {
           b.t += step;
           if (b.t >= S.fountainInterval) {
             b.t = 0;
-            b.boost = S.fountainDuration;
+            b.boost = S.fountainDuration * this.bpow('fountain');
             sound.playTone(660, 'sine', 0.12, 0.08);
             this.addFloatingText(cx, cy - 20, `РОСТ ×${S.fountainMult}!`, '#9fd3ff', 12);
+            this.spawnHarvestParticles(cx, cy);
+          }
+        }
+      } else if (b.id === 'alchemist') {
+        if (b.boost > 0) {
+          // пока башня работает, золотые и мифические грядки «прибавляют» время
+          this.plots.forEach((p) => {
+            if (p.state === 'growing' && p.premium) p.plantedAt -= step * (S.alchemistMult - 1) * 1000;
+          });
+          b.boost -= step;
+          if (b.boost <= 0) {
+            b.boost = 0;
+            b.t = 0;
+          }
+        } else {
+          b.t += step;
+          if (b.t >= S.alchemistInterval) {
+            b.t = 0;
+            b.boost = S.alchemistDuration * this.bpow('alchemist');
+            sound.playTone(520, 'sine', 0.14, 0.08);
+            this.addFloatingText(cx, cy - 20, `ГРЯДКИ ×${S.alchemistMult}!`, '#c9b8ff', 12);
             this.spawnHarvestParticles(cx, cy);
           }
         }
@@ -1212,7 +1470,7 @@ class PixelFarm {
           b.t += step;
           if (b.t >= S.wheelInterval) {
             b.t = 0;
-            b.boost = S.wheelDuration;
+            b.boost = S.wheelDuration * this.bpow('wheel');
             sound.playUnlock();
             this.buzz(30);
             this.addFloatingText(cx, cy - 20, `УРОЖАЙ ×${S.wheelMult}!`, '#ffd23f', 12);
@@ -1255,8 +1513,36 @@ class PixelFarm {
             this.spawnBee();
           }
         }
+      } else if (b.id === 'academy') {
+        if (!b.scroll) {
+          b.t += step;
+          if (b.t >= S.academyInterval) {
+            b.t = 0;
+            b.scroll = true;
+            sound.playTone(990, 'triangle', 0.08, 0.08);
+          }
+        }
+      } else if (b.id === 'observatory') {
+        if (!this.star) {
+          b.t += step;
+          if (b.t >= S.observatoryInterval) {
+            b.t = 0;
+            this.spawnStar();
+          }
+        }
       }
     });
+    if (this.star) {
+      const st = this.star;
+      st.t += step;
+      if (st.t >= st.dur) {
+        this.star = null;
+      } else {
+        const k = st.t / st.dur;
+        st.x = st.x0 + (st.x1 - st.x0) * k;
+        st.y = st.y0 + (st.y1 - st.y0) * k + Math.sin(st.t * 4) * 12;
+      }
+    }
     if (this.bee) {
       this.bee.t += step;
       if (this.bee.t >= this.bee.dur) {
@@ -1321,6 +1607,7 @@ class PixelFarm {
     }
     const pct = Math.round(UPGRADES[id].effectPerLevel * lvl * 100);
     if (id === 'speed') return lvl > 0 ? `Рост быстрее на ${pct}%` : 'Не куплено';
+    if (id === 'wisdom') return lvl > 0 ? `Опыта больше на ${pct}%` : 'Не куплено';
     return lvl > 0 ? `Цена выше на ${pct}%` : 'Не куплено';
   }
 
@@ -1556,6 +1843,10 @@ class PixelFarm {
         }
         return;
       }
+      if (this.star && Math.hypot(mx - this.star.x, my - this.star.y) < 44 * (this.uiScale || 1)) {
+        this.tapStar();
+        return;
+      }
       if (this.bee && Math.hypot(mx - this.bee.x, my - this.bee.y) < 36) {
         this.tapBee();
         return;
@@ -1677,11 +1968,11 @@ class PixelFarm {
     plot.crop = null;
     plot.plantedAt = 0;
     plot.ripeAt = 0;
-    const golden = this.hasBuilding('scarecrow') && Math.random() < BUILDING_SETTINGS.goldenChance;
+    const golden = this.hasBuilding('scarecrow') && Math.random() < BUILDING_SETTINGS.goldenChance * this.bpow('scarecrow');
     const amount = (golden ? 5 : 1) * (this.wheelActive() ? BUILDING_SETTINGS.wheelMult : 1);
     this.inventory[crop.id] += amount;
     this.stats.harvested += 1;
-    this.xp += Math.round(this.xpOf(crop) * (this.hasBuilding('mill') ? 1 + BUILDING_SETTINGS.millXp : 1));
+    this.xp += Math.round(this.xpOf(crop) * this.xpMult());
     this.valueLog.push({ t: Date.now(), v: this.priceOf(crop) * amount });
 
     if (auto) {
@@ -1703,24 +1994,28 @@ class PixelFarm {
     }
     if (!auto) this.buzz(15);
 
-    if (this.level > levelBefore) {
-      this.buzz(40);
-      sound.playUnlock();
-      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, `УРОВЕНЬ ${this.level}!`, '#ffde59', 20);
-      const opened = Object.values(CROPS).filter((c) => c.levelReq === this.level);
-      opened.forEach((c, i) => {
-        this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + i * 22, `ОТКРЫТО: ${c.icon} ${c.name}`, '#ffffff', 12);
-      });
-      if (LEVEL_CHESTS.includes(this.level)) {
-        const bonus = Math.max(5 * this.priceOf(CROPS.wheat), Math.round(this.incomePerSec() * 90));
-        this.coins += bonus;
-        this.stats.earned += bonus;
-        this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + opened.length * 22, `СУНДУК УРОВНЯ +💰${this.fmtNum(bonus)}`, '#ffd23f', 12);
-        this.flyItem(this.canvas.width / 2, this.canvas.height / 2, '💰', 'coinsVal', 6);
-      }
-      this.saveGame();
-    }
+    this.checkLevelUp(levelBefore);
     this.updateUI();
+  }
+
+  // Повышение уровня: надпись, что открылось, сундук за «пустые» уровни
+  checkLevelUp(levelBefore) {
+    if (this.level <= levelBefore) return;
+    this.buzz(40);
+    sound.playUnlock();
+    this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, `УРОВЕНЬ ${this.level}!`, '#ffde59', 20);
+    const opened = [...Object.values(CROPS), ...Object.values(BUILDINGS)].filter((c) => c.levelReq === this.level);
+    opened.forEach((c, i) => {
+      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + i * 22, `ОТКРЫТО: ${c.icon} ${c.name}`, '#ffffff', 12);
+    });
+    if (LEVEL_CHESTS.includes(this.level)) {
+      const bonus = Math.max(5 * this.priceOf(CROPS.wheat), Math.round(this.incomePerSec() * 90));
+      this.coins += bonus;
+      this.stats.earned += bonus;
+      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + opened.length * 22, `СУНДУК УРОВНЯ +💰${this.fmtNum(bonus)}`, '#ffd23f', 12);
+      this.flyItem(this.canvas.width / 2, this.canvas.height / 2, '💰', 'coinsVal', 6);
+    }
+    this.saveGame();
   }
 
   sellAll() {
@@ -1759,6 +2054,7 @@ class PixelFarm {
   buyUpgrade(id) {
     const u = UPGRADES[id];
     if (this.upgrades[id] >= u.maxLevel) return;
+    if (u.levelReq && this.level < u.levelReq) return;
     const cost = this.upgradeCost(id);
     if (this.coins < cost) {
       sound.playClick();
@@ -1798,9 +2094,13 @@ class PixelFarm {
       const c = makeFruitSprite(id);
       if (c) this.sprites[id] = c;
     });
+    // Новые здания и основание космического колеса рисуем кодом
+    ['academy', 'observatory', 'exchange', 'alchemist', 'wheel'].forEach((id) => {
+      this.bldSprites[id] = makeBuildingSprite(id);
+    });
     // Иконки магазина
     this.shopIcons = {};
-    ['plot', 'golden', 'plotup', 'goldup', 'mythup', 'speed', 'value', 'autoHarvest'].forEach((k) => {
+    ['plot', 'golden', 'plotup', 'goldup', 'mythup', 'speed', 'wisdom', 'value', 'autoHarvest'].forEach((k) => {
       this.shopIcons[k] = shopIconUrl(k);
     });
     Object.keys(BUILDINGS).forEach((id) => {
@@ -1963,6 +2263,7 @@ class PixelFarm {
       else if (id === 'plotup') this.startUpgrading();
       else if (id === 'goldup') this.startGolden();
       else if (id === 'mythup') this.startMythic();
+      else if (id.startsWith('bl:')) this.upgradeBuilding(id.slice(3));
       else if (id.startsWith('b:')) this.startPlacingBuilding(id.slice(2));
       else this.buyUpgrade(id);
     });
@@ -1976,7 +2277,7 @@ class PixelFarm {
 
     // Перерисовываем только если что-то изменилось, чтобы не сбивать нажатия
     const tab = this._shopTab || 'plots';
-    const key = JSON.stringify([this.coins, this.upgrades, this.plots.map((p) => this.plotTier(p)).join(''), this.buildings.length, this.level, tab]);
+    const key = JSON.stringify([this.coins, this.upgrades, this.plots.map((p) => this.plotTier(p)).join(''), this.buildings.map((q) => q.lvl || 1).join(''), this.level, tab]);
     if (key === this._shopKey) return;
     this._shopKey = key;
 
@@ -2020,7 +2321,17 @@ class PixelFarm {
     // Вкладка «Здания»
     let canBld = false;
     const bldHtml = Object.values(BUILDINGS).map((def) => {
-      const built = this.hasBuilding(def.id);
+      const bd = this.getBuilding(def.id);
+      if (bd) {
+        const lvl = bd.lvl || 1;
+        const maxed = lvl >= BUILDING_LEVEL_MAX;
+        const upCost = maxed ? 0 : Math.round(def.cost * BUILDING_LEVEL_COSTS[lvl - 1]);
+        const canUp = !maxed && this.coins >= upCost;
+        if (canUp) canBld = true;
+        const power = String(+this.bpow(def.id).toFixed(2)).replace('.', ',');
+        return card(ico('b:' + def.id), def.name, def.desc, `Уровень ${lvl} из ${BUILDING_LEVEL_MAX}, сила ×${power}`, 'bl:' + def.id, canUp, maxed, maxed ? 'МАКС' : '⬆💰' + this.fmtNum(upCost), 'built');
+      }
+      const built = false;
       const locked = this.level < def.levelReq;
       const off = built || locked || noBldSlots;
       const can = !off && this.coins >= def.cost;
@@ -2058,10 +2369,11 @@ class PixelFarm {
         const lvl = this.upgrades[u.id];
         const max = lvl >= u.maxLevel;
         const cost = this.upgradeCost(u.id);
-        const can = !max && this.coins >= cost;
+        const lockedUp = !!u.levelReq && this.level < u.levelReq;
+        const can = !max && !lockedUp && this.coins >= cost;
         if (can) canUps = true;
         return card(ico(u.id), u.name, u.description, `Уровень ${lvl} из ${u.maxLevel}<br>${this.effectText(u.id)}`,
-          u.id, can, max, max ? 'МАКС' : '💰' + this.fmtNum(cost));
+          u.id, can, max || lockedUp, max ? 'МАКС' : lockedUp ? `УР.${u.levelReq}` : '💰' + this.fmtNum(cost), lockedUp ? 'locked' : '');
       }).join('');
 
     // Вкладки с красной меткой, если на ней можно что-то купить
@@ -2122,7 +2434,7 @@ class PixelFarm {
 
     // Кнопка магазина мигает, когда есть что купить
     const canBuy = Object.values(UPGRADES).some(
-      (u) => this.upgrades[u.id] < u.maxLevel && this.coins >= this.upgradeCost(u.id)
+      (u) => this.upgrades[u.id] < u.maxLevel && (!u.levelReq || this.level >= u.levelReq) && this.coins >= this.upgradeCost(u.id)
     );
     const rc = this.nextRegularCost();
     const gc = this.nextGoldenCost();
@@ -2227,7 +2539,7 @@ class PixelFarm {
         saved.buildings.forEach((sb) => {
           const def = BUILDINGS[sb.id];
           if (!def || this.hasBuilding(sb.id) || !(Number.isInteger(sb.x) && Number.isInteger(sb.y) && Math.abs(sb.x) <= COORD_LIMIT && Math.abs(sb.y) <= COORD_LIMIT)) return;
-          const b = { id: sb.id, x: sb.x, y: sb.y, t: 0 };
+          const b = { id: sb.id, x: sb.x, y: sb.y, t: 0, lvl: Math.max(1, Math.min(BUILDING_LEVEL_MAX, sb.lvl || 1)) };
           if (sb.id === 'coop') {
             b.eggs = Math.min(BUILDING_SETTINGS.eggMax, sb.eggs || 0);
             b.made = sb.made || 0;
@@ -2236,7 +2548,8 @@ class PixelFarm {
             b.goldenDone = !!sb.goldenDone;
           }
           if (sb.id === 'castle') b.chest = !!sb.chest;
-          if (sb.id === 'fountain' || sb.id === 'wheel') b.boost = 0;
+          if (sb.id === 'fountain' || sb.id === 'wheel' || sb.id === 'alchemist') b.boost = 0;
+          if (sb.id === 'academy') b.scroll = !!sb.scroll;
           if (sb.id === 'shop') {
             b.orders = Array.isArray(sb.orders) ? sb.orders.filter((o) => CROPS[o.crop]).slice(0, BUILDING_SETTINGS.orderMax) : [];
           }
@@ -2606,6 +2919,27 @@ class PixelFarm {
     });
 
     if (this.placing) this.currentSlots().forEach((slot) => this.drawSlot(slot.x, slot.y));
+
+    if (this.star) {
+      const st = this.star;
+      const us = this.uiScale || 1;
+      ctx.save();
+      for (let i = 1; i <= 6; i++) {
+        const k2 = Math.max(0, st.t - i * 0.07) / st.dur;
+        const tx = st.x0 + (st.x1 - st.x0) * k2;
+        const ty = st.y0 + (st.y1 - st.y0) * k2 + Math.sin(Math.max(0, st.t - i * 0.07) * 4) * 12;
+        ctx.globalAlpha = 0.5 - i * 0.07;
+        ctx.fillStyle = i % 2 ? '#ffd23f' : '#9fe6ff';
+        ctx.fillRect(Math.round(tx), Math.round(ty), Math.round((8 - i) * us), Math.round((8 - i) * us));
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = `${Math.round(34 * us)}px ${EMOJI_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('⭐', Math.round(st.x), Math.round(st.y));
+      ctx.restore();
+    }
 
     if (this.bee) {
       ctx.save();
@@ -3607,7 +3941,7 @@ class PixelFarm {
     ctx.globalAlpha = 1;
   }
 
-  // Колесо обозрения: крутится, кабинки остаются ровными; во время бонуса вертится быстрее
+  // Космическое колесо: светящееся кольцо, кабинки-звёзды и искры по орбите; во время бонуса вертится быстрее
   drawWheelTop(b, now) {
     const ctx = this.ctx;
     const cx = 48;
@@ -3615,25 +3949,28 @@ class PixelFarm {
     const R = 28;
     const fast = b.boost > 0;
     const rot = now / (fast ? 1100 : 3600);
-    const dark = '#2e1a0e';
+    const dark = '#1b0f4a';
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 45) {
-      const x = Math.round(cx + Math.cos(a) * R);
-      const y = Math.round(cy + Math.sin(a) * R);
       ctx.fillStyle = dark;
-      ctx.fillRect(x - 2, y - 2, 4, 4);
+      ctx.fillRect(Math.round(cx + Math.cos(a) * R) - 2, Math.round(cy + Math.sin(a) * R) - 2, 4, 4);
     }
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 45) {
-      ctx.fillStyle = fast ? '#fff3a0' : '#e8eef5';
+      ctx.fillStyle = fast ? '#fff3a0' : '#b79bff';
       ctx.fillRect(Math.round(cx + Math.cos(a) * R) - 1, Math.round(cy + Math.sin(a) * R) - 1, 2, 2);
+    }
+    // внутреннее кольцо
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 30) {
+      ctx.fillStyle = 'rgba(126, 255, 245, 0.7)';
+      ctx.fillRect(Math.round(cx + Math.cos(a) * (R - 11)), Math.round(cy + Math.sin(a) * (R - 11)), 1, 1);
     }
     for (let k = 0; k < 8; k++) {
       const a = rot + (k * Math.PI) / 4;
       for (let r = 4; r < R; r += 2) {
-        ctx.fillStyle = '#c9d3df';
+        ctx.fillStyle = '#9fb4ff';
         ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2);
       }
     }
-    const colors = ['#e74c3c', '#3b8fe0', '#ffd23f', '#4cae4f', '#a55eea', '#f08a1c', '#ff8fa3', '#7cc4ff'];
+    const colors = ['#7efff5', '#ff7ad9', '#ffd23f', '#9fb4ff', '#b06bff', '#ff8c1a', '#6fffa8', '#ffffff'];
     for (let k = 0; k < 8; k++) {
       const a = rot + (k * Math.PI) / 4;
       const x = Math.round(cx + Math.cos(a) * R);
@@ -3643,15 +3980,26 @@ class PixelFarm {
       ctx.fillRect(x - 5, y + 3, 10, 9);
       ctx.fillStyle = colors[k];
       ctx.fillRect(x - 4, y + 4, 8, 7);
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
       ctx.fillRect(x - 4, y + 4, 8, 2);
+      ctx.fillStyle = dark;
+      ctx.fillRect(x - 1, y + 7, 2, 2);
+    }
+    // искры на орбите
+    for (let k = 0; k < 7; k++) {
+      const a = -rot * 1.6 + (k * Math.PI * 2) / 7;
+      const tw = 0.5 + 0.5 * Math.sin(now / 250 + k * 1.7);
+      ctx.fillStyle = k % 2 ? `rgba(255,255,255,${0.4 + 0.6 * tw})` : `rgba(126,255,245,${0.4 + 0.6 * tw})`;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * (R + 9)), Math.round(cy + Math.sin(a) * (R + 9)), 2, 2);
     }
     ctx.fillStyle = dark;
+    ctx.fillRect(cx - 6, cy - 6, 12, 12);
+    ctx.fillStyle = '#b06bff';
     ctx.fillRect(cx - 5, cy - 5, 10, 10);
-    ctx.fillStyle = '#e0a81c';
-    ctx.fillRect(cx - 4, cy - 4, 8, 8);
-    ctx.fillStyle = '#fff3a0';
-    ctx.fillRect(cx - 2, cy - 2, 4, 4);
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillRect(cx - 3, cy - 3, 6, 6);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 1, cy - 1, 2, 2);
   }
 
   // Лопасти мельницы крутятся
@@ -3735,7 +4083,7 @@ class PixelFarm {
     } else if (b.id === 'apiary') {
       if (!this.bee) bar(b.t / SET.beeInterval, '#ffd23f');
     } else if (b.id === 'mill') {
-      pill(`XP +${Math.round(SET.millXp * 100)}%`, '#8c6239');
+      pill(`XP +${Math.round(SET.millXp * this.bpow('mill') * 100)}%`, '#8c6239');
     } else if (b.id === 'castle') {
       if (b.chest) pill('🎁 ТАП', '#2ed573');
       else bar(b.t / SET.castleInterval, '#ffd23f');
@@ -3746,7 +4094,29 @@ class PixelFarm {
       if (b.boost > 0) pill(`×${SET.wheelMult} ${Math.ceil(b.boost)}с`, '#d4a017');
       else bar(b.t / SET.wheelInterval, '#ff9ff3');
     } else if (b.id === 'scarecrow') {
-      pill(`×5 ${Math.round(SET.goldenChance * 100)}%`, '#8c6239');
+      pill(`×5 ${Math.round(SET.goldenChance * this.bpow('scarecrow') * 100)}%`, '#8c6239');
+    } else if (b.id === 'academy') {
+      if (b.scroll) pill('📜 ТАП', '#2ed573');
+      else bar(b.t / SET.academyInterval, '#74b9ff');
+    } else if (b.id === 'observatory') {
+      if (this.star) pill('⭐ ЛОВИ!', '#d4a017');
+      else bar(b.t / SET.observatoryInterval, '#b79bff');
+    } else if (b.id === 'exchange') {
+      pill(`💰 +${Math.round(SET.exchangeBonus * this.bpow('exchange') * 100)}%`, '#8c6239');
+    } else if (b.id === 'alchemist') {
+      if (b.boost > 0) pill(`×${SET.alchemistMult} ${Math.ceil(b.boost)}с`, '#8a63e8');
+      else bar(b.t / SET.alchemistInterval, '#c9b8ff');
+    }
+    // значок уровня здания
+    if ((b.lvl || 1) > 1) {
+      const lx = box.fx + box.fw - 22;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(lx, box.fy + 2, 22, 11);
+      ctx.fillStyle = '#ffb703';
+      ctx.fillRect(lx + 1, box.fy + 3, 20, 9);
+      ctx.font = `7px 'Press Start 2P', ${EMOJI_FONT}`;
+      ctx.fillStyle = '#4a2800';
+      ctx.fillText(`УР${b.lvl}`, lx + 11, box.fy + 8);
     }
   }
 

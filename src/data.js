@@ -158,13 +158,13 @@ CROPS.pineapple = {
 
 // ---------- Мифические плоды: растут только на мифических грядках (tier 3) ----------
 
-// Плод феникса: 15 уровень
+// Плод феникса: 16 уровень
 CROPS.phoenix = {
   id: 'phoenix',
   name: 'Плод феникса',
   icon: '🔥',
   seedCost: 90000,
-  sellPrice: 200000,
+  sellPrice: 220000,
   growTime: 40,
   color: '#FF7A1A',
   stages: 3,
@@ -172,13 +172,13 @@ CROPS.phoenix = {
   tier: 3,
 };
 
-// Звёздный плод: 18 уровень
+// Звёздный плод: 19 уровень
 CROPS.star = {
   id: 'star',
   name: 'Звёздный плод',
   icon: '🌟',
   seedCost: 180000,
-  sellPrice: 420000,
+  sellPrice: 440000,
   growTime: 40,
   color: '#6F45D9',
   stages: 3,
@@ -229,7 +229,7 @@ export const GOLDEN_UPGRADE_MULT = 1; // запасной множитель, е
 export const MYTHIC_LEVEL = 15;
 export const MYTHIC_MAX = 10;
 // Цена каждого следующего улучшения золотой грядки до мифической (черновик, подгоним симуляцией)
-export const MYTHIC_COSTS = [60000000, 80000000, 110000000, 150000000, 200000000, 270000000, 360000000, 490000000, 660000000, 900000000];
+export const MYTHIC_COSTS = [60000000, 80000000, 100000000, 130000000, 170000000, 220000000, 300000000, 360000000, 450000000, 600000000];
 // Бонус к скорости роста соседям от мифической грядки (золотая даёт NEIGHBOR_BONUS)
 export const MYTHIC_NEIGHBOR_BONUS = 0.25;
 
@@ -260,6 +260,17 @@ export const UPGRADES = {
     costMultiplier: 3.5,
     maxLevel: 10,
     effectPerLevel: 0.20, // +20% к цене продажи за уровень
+  },
+  wisdom: {
+    id: 'wisdom',
+    name: 'Мудрость',
+    description: 'Больше опыта за каждый сбор урожая',
+    icon: '📘',
+    levelReq: 13, // в магазине появляется с этого уровня
+    baseCost: 3000000,
+    costMultiplier: 1.9,
+    maxLevel: 10,
+    effectPerLevel: 0.10, // +10% к опыту за уровень
   },
   autoHarvest: {
     id: 'autoHarvest',
@@ -336,15 +347,51 @@ export const BUILDINGS = {
     levelReq: 14,
     desc: 'Каждые 45 секунд включается на 10 секунд: рост культур ×2,5',
   },
+  academy: {
+    id: 'academy',
+    name: 'Академия',
+    icon: '🎓',
+    cost: 300000000,
+    levelReq: 17,
+    desc: 'Раз в 45 секунд появляется свиток: тапни по зданию и получи опыт',
+  },
+  observatory: {
+    id: 'observatory',
+    name: 'Обсерватория',
+    icon: '🔭',
+    cost: 600000000,
+    levelReq: 18,
+    desc: 'Иногда падает звезда: поймай её и получи монеты и опыт',
+  },
+  exchange: {
+    id: 'exchange',
+    name: 'Биржа',
+    icon: '📈',
+    cost: 1000000000,
+    levelReq: 20,
+    desc: 'Весь урожай продаётся дороже на 30%',
+  },
+  alchemist: {
+    id: 'alchemist',
+    name: 'Башня алхимика',
+    icon: '🧪',
+    cost: 2000000000,
+    levelReq: 22,
+    desc: 'Раз в минуту на 15 секунд золотые и мифические грядки растут в 3 раза быстрее',
+  },
   wheel: {
     id: 'wheel',
-    name: 'Колесо',
-    icon: '🎡',
-    cost: 100000000,
-    levelReq: 15,
+    name: 'Космическое колесо',
+    icon: '🪐',
+    cost: 5000000000,
+    levelReq: 25,
     desc: 'Последняя цель игры! Раз в минуту салют и урожай ×2 на 20 секунд',
   },
 };
+
+// Улучшение зданий: сколько уровней и цена каждого следующего (в ценах самого здания: 2-й уровень ×2, 3-й ×5)
+export const BUILDING_LEVEL_MAX = 3;
+export const BUILDING_LEVEL_COSTS = [2, 5];
 
 export const BUILDING_SETTINGS = {
   castleInterval: 60,   // секунд до нового сундука
@@ -371,4 +418,14 @@ export const BUILDING_SETTINGS = {
   goldenChance: 0.08, // шанс золотого урожая (8%)
   millXp: 0.5,        // +50% опыта за каждый сбор
   barnBonus: 0.1,    // +10% к цене продажи
+  levelPower: 0.5,   // каждый уровень здания усиливает его эффект на +50% (уровень 3 = ×2)
+  academyInterval: 45,  // секунд до нового свитка в академии
+  academyHarvests: 25,  // награда свитка = опыт за столько сборов лучшей культуры
+  observatoryInterval: 50, // секунд между падающими звёздами
+  starSeconds: 20,      // монеты за звезду = столько секунд твоего дохода
+  starHarvests: 10,     // опыт за звезду = опыт за столько сборов
+  exchangeBonus: 0.3,   // биржа: +30% к цене продажи
+  alchemistInterval: 60, // пауза между включениями башни алхимика
+  alchemistDuration: 15, // сколько секунд она работает
+  alchemistMult: 3,      // во сколько раз быстрее растут золотые и мифические грядки
 };
