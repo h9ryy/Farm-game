@@ -288,6 +288,7 @@ export const UPGRADES = {
 export const GROW_SCALE = 0.75;
 
 // ---------- Здания (ставятся на поле рядом с грядками) ----------
+// Порядок здесь = порядок в магазине
 export const BUILDINGS = {
   coop: {
     id: 'coop',
@@ -331,21 +332,21 @@ export const BUILDINGS = {
   },
   
   // ---------- Здания позднего этапа ----------
-  castle: {
-    id: 'castle',
-    name: 'Замок',
-    icon: '🏰',
-    cost: 15000000,
-    levelReq: 13,
-    desc: 'Раз в минуту появляется сундук: тапни по замку и получи монеты',
-  },
   fountain: {
     id: 'fountain',
     name: 'Фонтан',
     icon: '⛲',
-    cost: 30000000,
-    levelReq: 14,
+    cost: 15000000,
+    levelReq: 13,
     desc: 'Каждые 45 секунд включается на 10 секунд: рост культур ×2,5',
+  },
+  castle: {
+    id: 'castle',
+    name: 'Замок',
+    icon: '🏰',
+    cost: 30000000,
+    levelReq: 15,
+    desc: 'Раз в минуту появляется сундук: тапни по замку и получи монеты',
   },
   academy: {
     id: 'academy',

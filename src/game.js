@@ -6,7 +6,7 @@ import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLD
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
 const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1500, 2300, 3300, 4500, 5600, 6800, 8100, 9500,
-  12000, 15000, 19000, 24000, 30000, 37000, 45000, 55000, 66000, 80000];
+  13250, 17750, 23750, 31250, 40250, 50750, 62750, 77750, 94250, 115250];
 // Уровни без нового плода или здания: на них игрок получает сундук монет
 const LEVEL_CHESTS = [21, 24];
 const MAX_LEVEL = LEVEL_XP.length - 1;
@@ -838,7 +838,9 @@ class PixelFarm {
   // Сила здания по его уровню: уровень 1 = ×1, 2 = ×1.5, 3 = ×2
   bpow(id) {
     const b = this.getBuilding(id);
-    return 1 + BUILDING_SETTINGS.levelPower * ((b && b.lvl ? b.lvl : 1) - 1);
+    const lvl = b && b.lvl ? b.lvl : 1;
+    if (id === 'academy') return 1.5 + 0.5 * (lvl - 1);
+    return 1 + BUILDING_SETTINGS.levelPower * (lvl - 1);
   }
 
   // Во сколько раз больше опыта за сбор: мельница и «Мудрость»
