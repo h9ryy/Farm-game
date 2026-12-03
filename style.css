@@ -572,3 +572,13 @@ html, body {
   .up-icon { width: 44px; height: 44px; }
   .up-ico { width: 36px; height: 36px; }
 }
+
+/* Карточки зданий 2 и 3 уровня в магазине */
+.up-card.tier2 { border-color: #aab8cc; }
+.up-card.tier2 .up-icon { background: linear-gradient(#f3f7ff, #cfdcf0); border-color: #aab8cc; }
+.up-card.tier3 { border-color: #ffd23f; }
+.up-card.tier3 .up-icon { background: linear-gradient(#fff6c8, #ffe27a); border-color: #e0a81c; animation: tierGlow 1.2s infinite alternate; }
+@keyframes tierGlow {
+  from { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 2px #ffd23f; }
+  to { box-shadow: inset -3px -3px 0 #e6d3af, inset 3px 3px 0 #ffffff, 0 0 12px #ffd23f; }
+}

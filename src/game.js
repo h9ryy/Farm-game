@@ -1010,9 +1010,13 @@ class PixelFarm {
     if (left) this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
   }
 
-  // Золотой можно сделать только синюю (улучшенную) грядку; лимит улучшенных свой: до 10 штук
+  // Сколько синих грядок можно улучшить до золотых: до 15 уровня 10, с 15 уровня все обычные
+  goldenConvMax() {
+    return this.level >= MYTHIC_LEVEL ? START_PLOTS.length + PLOT_COSTS.length : GOLDEN_CONV_MAX;
+  }
+
   canMakeGolden(plot) {
-    return plot.upgraded && !plot.premium && this.convertedGoldenCount() < GOLDEN_CONV_MAX;
+    return plot.upgraded && !plot.premium && this.convertedGoldenCount() < this.goldenConvMax();
   }
 
   nextPlotCost(type) {
@@ -1380,6 +1384,7 @@ class PixelFarm {
     }
     this.coins -= cost;
     b.lvl = lvl + 1;
+    b.fxT = 1.2;
     const { px, py } = this.plotPos(b);
     this.addFloatingText(px + this.tile / 2, py + this.tile / 2, `${def.name.toUpperCase()}: УР.${b.lvl}!`, '#ffd23f', 10);
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
@@ -1487,6 +1492,7 @@ class PixelFarm {
     const S = BUILDING_SETTINGS;
     const step = Math.min(dt, 1);
     this.updateLateBuildings(step);
+    this.buildings.forEach((q) => { if (q.fxT > 0) q.fxT -= step; });
     this.buildings.forEach((b) => {
       if (b.id === 'coop') {
         if (b.eggs < S.eggMax) {
@@ -2111,7 +2117,7 @@ class PixelFarm {
   }
 
   // Иконка здания для магазина: рисуем здание без подписей, обрезаем пустые поля
-  buildingIcon(id) {
+  buildingIcon(id, lvl = 1) {
     const spr = this.bldSprites && this.bldSprites[id];
     if (!spr) return '';
     const c = document.createElement('canvas');
@@ -2126,6 +2132,7 @@ class PixelFarm {
       if (id === 'fountain') this.drawFountainWater({ boost: 0 }, 300);
       if (id === 'wheel') this.drawWheelTop({ boost: 0 }, 0);
       if (id === 'mill') this.drawMillBlades(1870);
+      this.drawLevelFront(lvl, 0);
     } finally {
       this.ctx = saved;
     }
@@ -2331,7 +2338,10 @@ class PixelFarm {
         const canUp = !maxed && this.coins >= upCost;
         if (canUp) canBld = true;
         const power = String(+this.bpow(def.id).toFixed(2)).replace('.', ',');
-        return card(ico('b:' + def.id), def.name, def.desc, `Уровень ${lvl} из ${BUILDING_LEVEL_MAX}, сила ×${power}`, 'bl:' + def.id, canUp, maxed, maxed ? 'МАКС' : '⬆💰' + this.fmtNum(upCost), 'built');
+        const iconKey = lvl > 1 ? `b:${def.id}:${lvl}` : 'b:' + def.id;
+        if (!this.shopIcons[iconKey]) this.shopIcons[iconKey] = this.buildingIcon(def.id, lvl);
+        const stars = '★'.repeat(lvl) + '☆'.repeat(BUILDING_LEVEL_MAX - lvl);
+        return card(ico(iconKey), def.name, def.desc, `${stars} Уровень ${lvl} из ${BUILDING_LEVEL_MAX}, сила ×${power}`, 'bl:' + def.id, canUp, maxed, maxed ? 'МАКС' : '⬆💰' + this.fmtNum(upCost), 'built tier' + lvl);
       }
       const built = false;
       const locked = this.level < def.levelReq;
@@ -2346,7 +2356,7 @@ class PixelFarm {
     const canPlotUp = upLeft > 0 && this.coins >= upCost;
     const goldUpCost = this.goldenUpgradeCost();
     const blueLeft = this.plots.filter((p) => this.canMakeGolden(p)).length;
-    const goldFull = this.convertedGoldenCount() >= GOLDEN_CONV_MAX;
+    const goldFull = this.convertedGoldenCount() >= this.goldenConvMax();
     const canGoldUp = blueLeft > 0 && this.coins >= goldUpCost;
     const mythCost = this.mythicCost();
     const mythLeft = this.plots.filter((p) => p.premium && !p.mythic).length;
@@ -2361,7 +2371,7 @@ class PixelFarm {
         `Улучшено: ${upgradedCount} из ${this.plots.length - this.boughtGoldenCount()}`,
         'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? 'МАКС' : '💰' + this.fmtNum(upCost)) +
       card(ico('goldup'), 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, золотые плоды',
-        `Улучшено до золотых: ${this.convertedGoldenCount()} из ${GOLDEN_CONV_MAX}`,
+        `Улучшено до золотых: ${this.convertedGoldenCount()} из ${this.goldenConvMax()}`,
         'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + this.fmtNum(goldUpCost)) +
       card(ico('mythup'), 'Улучшить до мифической', `Золотая грядка становится мифической: самые дорогие плоды, +${Math.round(MYTHIC_NEIGHBOR_BONUS * 100)}% роста соседям`,
         `Мифических: ${this.mythicCount()} из ${MYTHIC_MAX}`,
@@ -3544,16 +3554,17 @@ class PixelFarm {
     const pad = Math.round(t * 0.34);
     const intr = (Math.max(0, pad + 4 - this.gap) + 2) * (BASE / t); // сколько клетки занимает земля грядки
     const isP = (dx, dy) => this.plots.some((p) => p.x === b.x + dx && p.y === b.y + dy);
+    const isB = (dx, dy) => this.buildings.some((q) => q !== b && q.x === b.x + dx && q.y === b.y + dy);
     // Со стороны грядки отступаем от её земли, а в противоположную сторону (на траву) можно выйти за клетку
     const out = BASE * 0.22;
     let mL = isP(-1, 0) ? intr : 2;
     let mR = isP(1, 0) ? intr : 2;
     let mU = isP(0, -1) ? intr : 2;
     let mD = isP(0, 1) ? intr : 2;
-    if (isP(-1, 0) && !isP(1, 0)) mR = -out;
-    if (isP(1, 0) && !isP(-1, 0)) mL = -out;
-    if (isP(0, -1) && !isP(0, 1)) mD = -out;
-    if (isP(0, 1) && !isP(0, -1)) mU = -out;
+    if (isP(-1, 0) && !isP(1, 0)) mR = isB(1, 0) ? 2 : -out;
+    if (isP(1, 0) && !isP(-1, 0)) mL = isB(-1, 0) ? 2 : -out;
+    if (isP(0, -1) && !isP(0, 1)) mD = isB(0, 1) ? 2 : -out;
+    if (isP(0, 1) && !isP(0, -1)) mU = isB(0, -1) ? 2 : -out;
     const fx = mL;
     const fy = mU;
     const fw = BASE - mL - mR;
@@ -4031,6 +4042,56 @@ class PixelFarm {
     ctx.fillRect(hx - 3, hy - 3, 6, 6);
   }
 
+    // Вид здания по уровню: 2 уровень серебро, 3 уровень золото. Свечение рисуется под зданием
+  drawLevelBack(lvl, now) {
+    if (lvl < 2) return;
+    const ctx = this.ctx;
+    const gold = lvl >= 3;
+    const pulse = 0.5 + 0.5 * Math.sin(now / 350);
+    const grad = ctx.createRadialGradient(48, 58, 8, 48, 58, 56);
+    grad.addColorStop(0, gold ? `rgba(255, 210, 63, ${0.38 + 0.18 * pulse})` : `rgba(160, 205, 255, ${0.28 + 0.1 * pulse})`);
+    grad.addColorStop(1, gold ? 'rgba(255, 210, 63, 0)' : 'rgba(160, 205, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-8, -8, 112, 112);
+  }
+
+  // Флажок и искры поверх здания
+  drawLevelFront(lvl, now) {
+    if (lvl < 2) return;
+    const ctx = this.ctx;
+    const gold = lvl >= 3;
+    const main = gold ? '#ffd23f' : '#cfd8e6';
+    const dark = gold ? '#7a4d00' : '#4a5668';
+    const wave = Math.round(Math.sin(now / 260));
+    ctx.fillStyle = '#2e1a0e';
+    ctx.fillRect(7, 4, 3, 30);
+    ctx.fillStyle = '#c9ced6';
+    ctx.fillRect(8, 5, 1, 28);
+    ctx.fillStyle = dark;
+    ctx.fillRect(10, 5, 17 + wave, 12);
+    ctx.fillStyle = main;
+    ctx.fillRect(10, 6, 15 + wave, 9);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(12, 7, 4, 2);
+    if (gold) {
+      ctx.fillStyle = '#7a4d00';
+      ctx.fillRect(19, 8, 1, 5);
+      ctx.fillRect(17, 10, 5, 1);
+    }
+    const n = gold ? 6 : 3;
+    for (let i = 0; i < n; i++) {
+      const tw = 0.5 + 0.5 * Math.sin(now / 240 + i * 2.1);
+      const a = now / 1400 + (i * Math.PI * 2) / n;
+      const x = Math.round(48 + Math.cos(a) * 40);
+      const y = Math.round(50 + Math.sin(a) * 34);
+      ctx.globalAlpha = 0.35 + 0.65 * tw;
+      ctx.fillStyle = gold ? '#fff3a0' : '#ffffff';
+      ctx.fillRect(x - 1, y, 3, 1);
+      ctx.fillRect(x, y - 1, 1, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   drawBuilding(b) {
     const ctx = this.ctx;
     const S = BASE;
@@ -4044,15 +4105,31 @@ class PixelFarm {
       ctx.imageSmoothingEnabled = false;
       ctx.translate(box.ox, box.oy);
       ctx.scale(box.k, box.k);
+      this.drawLevelBack(b.lvl || 1, now);
       ctx.drawImage(spr, 0, 0, S, S);
       if (b.id === 'fountain') this.drawFountainWater(b, now);
       if (b.id === 'wheel') this.drawWheelTop(b, now);
       if (b.id === 'mill') this.drawMillBlades(now);
+      this.drawLevelFront(b.lvl || 1, now);
       ctx.restore();
     }
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+
+
+        if (b.fxT > 0) {
+      const k = 1 - b.fxT / 1.2;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.strokeStyle = (b.lvl || 1) >= 3 ? '#ffd23f' : '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(box.ox + 48 * box.k, box.oy + 52 * box.k, 14 + k * 60, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Подписи внизу свободного места, под зданием
     const by = box.fy + box.fh - 16;
     const pill = (text, color) => {
@@ -4114,7 +4191,7 @@ class PixelFarm {
       const lx = box.fx + box.fw - 22;
       ctx.fillStyle = '#000000';
       ctx.fillRect(lx, box.fy + 2, 22, 11);
-      ctx.fillStyle = '#ffb703';
+      ctx.fillStyle = b.lvl >= 3 ? '#ffd23f' : '#c9d3e3';
       ctx.fillRect(lx + 1, box.fy + 3, 20, 9);
       ctx.font = `7px 'Press Start 2P', ${EMOJI_FONT}`;
       ctx.fillStyle = '#4a2800';
