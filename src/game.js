@@ -839,7 +839,7 @@ class PixelFarm {
   bpow(id) {
     const b = this.getBuilding(id);
     const lvl = b && b.lvl ? b.lvl : 1;
-    if (id === 'academy') return 1.5 + 0.5 * (lvl - 1);
+    if (id === 'fountain') return 1.5 + 0.5 * (lvl - 1);
     return 1 + BUILDING_SETTINGS.levelPower * (lvl - 1);
   }
 
@@ -858,7 +858,7 @@ class PixelFarm {
     return this.buildings.some((b) => b.id === id);
   }
 
-  // Колесо обозрения: пока идёт бонус, каждый сбор даёт урожай ×2
+  // космическое колесо
   wheelActive() {
     const w = this.getBuilding('wheel');
     return !!w && w.boost > 0;
@@ -1204,8 +1204,8 @@ class PixelFarm {
     }
     if (id === 'shop') b.orders = [];
     if (id === 'castle') b.chest = false;
-    if (id === 'fountain' || id === 'wheel' || id === 'alchemist') b.boost = 0;
-    if (id === 'academy') b.scroll = false;
+    if (id === 'academy' || id === 'wheel' || id === 'alchemist') b.boost = 0;
+    if (id === 'fountain') b.scroll = false;
     this.buildings.push(b);
     this.placing = false;
     if (id === 'wheel' && !this.gameWon) {
@@ -1237,9 +1237,9 @@ class PixelFarm {
   onBuildingClick(b, cx, cy) {
     sound.ensureContext();
     const def = BUILDINGS[b.id];
-    if (b.id === 'academy') {
+    if (b.id === 'fountain') {
       if (b.scroll) {
-        const xp = Math.round(this.xpPerHarvest() * BUILDING_SETTINGS.academyHarvests * this.bpow('academy'));
+        const xp = Math.round(this.xpPerHarvest() * BUILDING_SETTINGS.academyHarvests * this.bpow('fountain'));
         const before = this.level;
         b.scroll = false;
         this.xp += xp;
@@ -1403,7 +1403,7 @@ class PixelFarm {
     this.bee = null;
   }
 
-  // Здания позднего этапа: замок, фонтан, колесо обозрения
+  // замок, академия, колесо
   updateLateBuildings(step) {
     const S = BUILDING_SETTINGS;
     this.buildings.forEach((b) => {
@@ -1419,9 +1419,9 @@ class PixelFarm {
             sound.playTone(880, 'triangle', 0.08, 0.08);
           }
         }
-      } else if (b.id === 'fountain') {
+      } else if (b.id === 'academy') {
         if (b.boost > 0) {
-          // пока фонтан работает, растущие культуры «прибавляют» время
+          // пока академия работает
           this.plots.forEach((p) => {
             if (p.state === 'growing') p.plantedAt -= step * (S.fountainMult - 1) * 1000;
           });
@@ -1434,7 +1434,7 @@ class PixelFarm {
           b.t += step;
           if (b.t >= S.fountainInterval) {
             b.t = 0;
-            b.boost = S.fountainDuration * this.bpow('fountain');
+            b.boost = S.fountainDuration * this.bpow('academy');
             sound.playTone(660, 'sine', 0.12, 0.08);
             this.addFloatingText(cx, cy - 20, `РОСТ ×${S.fountainMult}!`, '#9fd3ff', 12);
             this.spawnHarvestParticles(cx, cy);
@@ -1515,7 +1515,7 @@ class PixelFarm {
             this.spawnBee();
           }
         }
-      } else if (b.id === 'academy') {
+      } else if (b.id === 'fountain') {
         if (!b.scroll) {
           b.t += step;
           if (b.t >= S.academyInterval) {
@@ -2550,8 +2550,8 @@ class PixelFarm {
             b.goldenDone = !!sb.goldenDone;
           }
           if (sb.id === 'castle') b.chest = !!sb.chest;
-          if (sb.id === 'fountain' || sb.id === 'wheel' || sb.id === 'alchemist') b.boost = 0;
-          if (sb.id === 'academy') b.scroll = !!sb.scroll;
+          if (sb.id === 'academy' || sb.id === 'wheel' || sb.id === 'alchemist') b.boost = 0;
+          if (sb.id === 'fountain') b.scroll = !!sb.scroll;
           if (sb.id === 'shop') {
             b.orders = Array.isArray(sb.orders) ? sb.orders.filter((o) => CROPS[o.crop]).slice(0, BUILDING_SETTINGS.orderMax) : [];
           }
@@ -4089,7 +4089,7 @@ class PixelFarm {
     } else if (b.id === 'castle') {
       if (b.chest) pill('🎁 ТАП', '#2ed573');
       else bar(b.t / SET.castleInterval, '#ffd23f');
-    } else if (b.id === 'fountain') {
+    } else if (b.id === 'academy') {
       if (b.boost > 0) pill(`×${SET.fountainMult} ${Math.ceil(b.boost)}с`, '#2d98da');
       else bar(b.t / SET.fountainInterval, '#74b9ff');
     } else if (b.id === 'wheel') {
@@ -4097,7 +4097,7 @@ class PixelFarm {
       else bar(b.t / SET.wheelInterval, '#ff9ff3');
     } else if (b.id === 'scarecrow') {
       pill(`×5 ${Math.round(SET.goldenChance * this.bpow('scarecrow') * 100)}%`, '#8c6239');
-    } else if (b.id === 'academy') {
+    } else if (b.id === 'fountain') {
       if (b.scroll) pill('📜 ТАП', '#2ed573');
       else bar(b.t / SET.academyInterval, '#74b9ff');
     } else if (b.id === 'observatory') {
