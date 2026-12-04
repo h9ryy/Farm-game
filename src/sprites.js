@@ -104,6 +104,64 @@ function drawDragon(ctx) {
   sparkle(ctx, 20, 3, '#ffffff');
 }
 
+// Золотая груша: два шара (низ и шейка), золотисто-зелёная, с листиком
+function drawPear(ctx) {
+  const parts = (r) => (x, y) => disc(12, 15.6, 6.4 + r)(x, y) || disc(12, 11.4, 4.9 + r)(x, y) || disc(12, 8.2, 3.3 + r)(x, y);
+  const body = parts(0);
+  fillShape(ctx, disc(12, 13.5, 11.5), 'rgba(255, 224, 102, 0.28)'); // сияние
+  fillShape(ctx, parts(1.1), '#5e5a0c'); // контур
+  fillShape(ctx, body, '#d9d23a'); // тело
+  fillShape(ctx, (x, y) => body(x, y) && (x - 12) * 0.6 + (y - 14) * 0.8 > 4.4, '#a8a81c'); // тень справа снизу
+  fillShape(ctx, disc(9.2, 14.6, 2.7), '#f4ee7a'); // свет
+  fillShape(ctx, disc(8.6, 13.8, 1.3), '#fffde0'); // блик
+  fillShape(ctx, disc(10.6, 7.6, 1.1), '#f4ee7a');
+  // крапинки на кожуре
+  [[14, 15], [12, 19], [15, 18], [11, 12], [13, 10]].forEach(([x, y]) => {
+    if (body(x + 0.5, y + 0.5)) px(ctx, x, y, '#8c8a12');
+  });
+  // черенок и листик
+  [[12, 4], [12, 3], [13, 2]].forEach(([x, y]) => px(ctx, x, y, '#6b3d12'));
+  [[13, 3], [14, 2], [15, 2], [16, 3], [15, 4], [14, 4]].forEach(([x, y]) => px(ctx, x, y, '#3fa34d'));
+  px(ctx, 14, 3, '#2d7a38');
+  sparkle(ctx, 3, 5, '#ffffff');
+  sparkle(ctx, 20, 10, '#fff3a0');
+  px(ctx, 19, 21, '#ffffff');
+}
+
+// Золотой ананас: овальное тело с ромбиками и зелёная корона
+function drawPineapple(ctx) {
+  const body = ell(12, 15.2, 5.8, 7.4);
+  fillShape(ctx, disc(12, 14, 11.5), 'rgba(255, 224, 102, 0.28)'); // сияние
+  fillShape(ctx, ell(12, 15.2, 6.9, 8.5), '#7a4400'); // контур
+  fillShape(ctx, body, '#f5b821'); // тело
+  fillShape(ctx, (x, y) => body(x, y) && (x - 14) ** 2 + (y - 17) ** 2 > 6.4 ** 2, '#d18a00'); // тень
+  // ромбики: тёмная сетка и светлые точки в клетках
+  for (let y = 8; y < 24; y++) {
+    for (let x = 6; x < 18; x++) {
+      if (!body(x + 0.5, y + 0.5)) continue;
+      if ((x + y) % 4 === 0) px(ctx, x, y, '#c4640f');
+      else if ((x - y + 40) % 4 === 0) px(ctx, x, y, '#e0900f');
+    }
+  }
+  fillShape(ctx, disc(9.6, 13.4, 2.1), '#ffe58a'); // свет
+  px(ctx, 9, 12, '#fffbe0');
+  // корона: зелёные листья веером
+  const L = '#3fa34d';
+  const D = '#2d7a38';
+  const K = '#1e5a28';
+  [[12, 1], [12, 2], [12, 3], [12, 4], [12, 5], [12, 6],
+    [11, 3], [11, 4], [11, 5], [13, 3], [13, 4], [13, 5],
+    [10, 5], [10, 6], [14, 5], [14, 6]].forEach(([x, y]) => px(ctx, x, y, L));
+  [[9, 3], [9, 4], [9, 5], [8, 3], [15, 3], [15, 4], [15, 5], [16, 3],
+    [10, 4], [14, 4], [11, 2], [13, 2]].forEach(([x, y]) => px(ctx, x, y, D));
+  [[12, 7], [11, 6], [13, 6], [9, 6], [15, 6], [10, 7], [14, 7]].forEach(([x, y]) => px(ctx, x, y, K));
+  px(ctx, 12, 2, '#8be37a');
+  px(ctx, 11, 4, '#8be37a');
+  sparkle(ctx, 3, 8, '#ffffff');
+  sparkle(ctx, 20, 12, '#fff3a0');
+  px(ctx, 19, 21, '#ffffff');
+}
+
 // Плод феникса: рисуется по сетке 24x24 (каждая буква это цвет, точка это пусто)
 const PHOENIX_PALETTE = {
   h: 'rgba(255, 140, 40, 0.28)', K: '#5c0a0e', R: '#be161c', r: '#e83a1c', O: '#ff7a1a', o: '#ffaa3c',
@@ -187,7 +245,7 @@ function drawStar(ctx) {
   });
 }
 
-const DRAW = { apple: drawApple, peach: drawPeach, dragon: drawDragon, phoenix: drawPhoenix, star: drawStar };
+const DRAW = { apple: drawApple, peach: drawPeach, dragon: drawDragon, pear: drawPear, pineapple: drawPineapple, phoenix: drawPhoenix, star: drawStar };
 
 // Ключи культур (id из data.js), для которых есть красивый спрайт
 export const FRUIT_SPRITE_IDS = Object.keys(DRAW);

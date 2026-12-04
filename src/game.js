@@ -1,5 +1,6 @@
 import { sound } from './audio.js';
 import { sdk } from './sdk.js';
+import { installExtras } from './extras.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
 import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
 
@@ -4187,7 +4188,7 @@ class PixelFarm {
       else bar(b.t / SET.alchemistInterval, '#c9b8ff');
     }
     // значок уровня здания
-    if ((b.lvl || 1) > 1) {
+    if (false) {
       const lx = box.fx + box.fw - 22;
       ctx.fillStyle = '#000000';
       ctx.fillRect(lx, box.fy + 2, 22, 11);
@@ -4248,5 +4249,6 @@ class PixelFarm {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  installExtras(PixelFarm);
   window.pixelFarm = new PixelFarm();
 });
