@@ -840,7 +840,7 @@ class PixelFarm {
   bpow(id) {
     const b = this.getBuilding(id);
     const lvl = b && b.lvl ? b.lvl : 1;
-    if (id === 'fountain') return 1.5 + 0.5 * (lvl - 1);
+    if (id === 'fountain') return 1.4 + 0.3 * (lvl - 1);
     return 1 + BUILDING_SETTINGS.levelPower * (lvl - 1);
   }
 
