@@ -1998,7 +1998,7 @@ class PixelFarm {
     this.valueLog.push({ t: Date.now(), v: this.priceOf(crop) * amount });
 
     if (auto) {
-      sound.playTone(700, 'sine', 0.05, 0.05);
+      sound.playAuto();
       this.addFloatingText(cx, cy, `+${amount} ${crop.icon}`, golden ? '#ffd23f' : '#c8f7dc', 10);
     } else {
       sound.playHarvest();
@@ -2901,7 +2901,7 @@ class PixelFarm {
         if ((now - plot.plantedAt) / 1000 >= this.growTimeOf(crop, plot)) {
           plot.state = 'ripe';
           plot.ripeAt = now;
-          sound.playTone(520, 'sine', 0.08, 0.08);
+          if (!plot.premium) sound.playTone(520, 'sine', 0.08, 0.08);
         }
       } else if (plot.state === 'ripe' && (delay !== null || plot.premium)) {
         // Автосбор
