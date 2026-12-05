@@ -2,7 +2,7 @@ import { sound } from './audio.js';
 import { sdk } from './sdk.js';
 import { installExtras } from './extras.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
-import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
+import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
@@ -960,13 +960,26 @@ class PixelFarm {
     return this.plots.filter((p) => p.mythic).length;
   }
 
+  // Сколько мифических грядок можно иметь на текущем уровне (10 / 20 / 30)
+  mythicCap() {
+    let cap = 0;
+    MYTHIC_CAPS.forEach(([lvl, n]) => { if (this.level >= lvl) cap = n; });
+    return cap;
+  }
+
+  // С какого уровня откроется следующий десяток (null, если всё открыто)
+  nextMythicLevel() {
+    const next = MYTHIC_CAPS.find(([lvl]) => this.level < lvl);
+    return next ? next[0] : null;
+  }
+
   mythicCost() {
     const n = this.mythicCount();
-    return n < MYTHIC_MAX && n < MYTHIC_COSTS.length ? MYTHIC_COSTS[n] : null;
+    return n < this.mythicCap() && n < MYTHIC_COSTS.length ? MYTHIC_COSTS[n] : null;
   }
 
   canMakeMythic(plot) {
-    return this.level >= MYTHIC_LEVEL && plot.premium && !plot.mythic && this.mythicCount() < MYTHIC_MAX;
+    return plot.premium && !plot.mythic && this.mythicCount() < this.mythicCap();
   }
 
   startMythic() {
@@ -2395,8 +2408,9 @@ class PixelFarm {
     const mythLeft = this.plots.filter((p) => p.premium && !p.mythic).length;
     const mythLocked = this.level < MYTHIC_LEVEL;
     const mythFull = this.mythicCount() >= MYTHIC_MAX;
-    const canMyth = !mythLocked && !mythFull && mythLeft > 0 && this.coins >= (mythCost || Infinity);
-    const mythLabel = mythFull ? 'МАКС' : mythLocked ? `УР.${MYTHIC_LEVEL}` : mythLeft === 0 ? 'НЕТ ⭐' : '💰' + this.fmtNum(mythCost);
+    const mythWait = !mythLocked && !mythFull && mythCost === null; // десяток куплен, следующий откроется с уровнем
+    const canMyth = !mythLocked && !mythFull && !mythWait && mythLeft > 0 && this.coins >= (mythCost || Infinity);
+    const mythLabel = mythFull ? 'МАКС' : mythLocked ? `УР.${MYTHIC_LEVEL}` : mythWait ? `УР.${this.nextMythicLevel()}` : mythLeft === 0 ? 'НЕТ ⭐' : '💰' + this.fmtNum(mythCost);
     let canUps = canPlotUp || canGoldUp || canMyth;
     const upsHtml =
       '<div class="shop-title">ГРЯДКИ</div>' +
@@ -2407,8 +2421,8 @@ class PixelFarm {
         `Улучшено до золотых: ${this.convertedGoldenCount()} из ${this.goldenConvMax()}`,
         'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + this.fmtNum(goldUpCost)) +
       card(ico('mythup'), 'Улучшить до мифической', `Золотая грядка становится мифической: самые дорогие плоды, +${Math.round(MYTHIC_NEIGHBOR_BONUS * 100)}% роста соседям`,
-        `Мифических: ${this.mythicCount()} из ${MYTHIC_MAX}`,
-        'mythup', canMyth, mythLocked || mythFull || mythLeft === 0, mythLabel, mythLocked ? 'locked' : '') +
+        `Мифических: ${this.mythicCount()} из ${this.mythicCap() || MYTHIC_CAPS[0][1]} (всего до ${MYTHIC_MAX})`,
+        'mythup', canMyth, mythLocked || mythFull || mythWait || mythLeft === 0, mythLabel, mythLocked || mythWait ? 'locked' : '') +
       '<div class="shop-title">ХОЗЯЙСТВО</div>' +
       Object.values(UPGRADES).map((u) => {
         const lvl = this.upgrades[u.id];
