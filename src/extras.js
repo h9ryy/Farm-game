@@ -3,6 +3,7 @@
 // 2) Вид зданий 2 и 3 уровня: свечение и искры (без флажков и надписей).
 // 3) Перенос грядки или здания за 10% от цены (вкладка «Перенос» в магазине).
 import { sound } from './audio.js';
+import { addGrowArt } from './growart.js';
 import { BUILDINGS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, MYTHIC_COSTS, PLOT_UPGRADE_BASE } from './data.js';
 
 const BASE = 96; // размер грядки при рисовании (как в game.js)
@@ -100,6 +101,8 @@ export const GROW_ART = {
     }
   },
 };
+
+addGrowArt(GROW_ART);
 
 // ======================= 3. ПЕРЕНОС: ПРОВЕРКИ =======================
 // Можно ли оставить ферму в таком виде: грядки связаны, каждое здание касается ровно одной грядки,
