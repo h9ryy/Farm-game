@@ -6,7 +6,7 @@ import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLD
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
-const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1500, 2300, 3300, 4500, 5600, 6800, 8100, 9500,
+const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1270, 2150, 3200, 4300, 5600, 6800, 8100, 9500,
   13250, 17750, 23750, 31250, 40250, 50750, 62750, 77750, 94250, 115250];
 // Уровни без нового плода или здания: на них игрок получает сундук монет
 const LEVEL_CHESTS = [21, 24];
@@ -2008,8 +2008,21 @@ class PixelFarm {
   }
 
   // Повышение уровня: надпись, что открылось, сундук за «пустые» уровни
+  // Золотые и мифические грядки переходят на новый плод, когда он открылся (иначе доход застревает на старом)
+  promoteCrops(levelBefore) {
+    const fresh = Object.values(CROPS).filter((c) => c.levelReq > levelBefore && c.levelReq <= this.level);
+    if (fresh.length === 0) return;
+    this.plots.forEach((plot) => {
+      if (!plot.premium || !plot.lastCrop) return;
+      const cur = CROPS[plot.lastCrop];
+      const best = fresh.filter((c) => this.canPlant(plot, c)).reduce((a, c) => (!a || c.sellPrice > a.sellPrice ? c : a), null);
+      if (best && (!cur || best.sellPrice > cur.sellPrice)) plot.lastCrop = best.id;
+    });
+  }
+
   checkLevelUp(levelBefore) {
     if (this.level <= levelBefore) return;
+    this.promoteCrops(levelBefore);
     this.buzz(40);
     sound.playUnlock();
     this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, `УРОВЕНЬ ${this.level}!`, '#ffde59', 20);
@@ -2025,6 +2038,25 @@ class PixelFarm {
       this.flyItem(this.canvas.width / 2, this.canvas.height / 2, '💰', 'coinsVal', 6);
     }
     this.saveGame();
+  }
+
+  // Автопродажа под семена: не хватает монет на посадку, продаём ровно столько урожая, сколько нужно
+  autoSellFor(need) {
+    if (this.coins >= need) return true;
+    if (this.coins + this.sellTotal() < need) return false; // всё равно не хватит, ничего не трогаем
+    const list = Object.values(CROPS).slice().sort((a, b) => a.sellPrice - b.sellPrice);
+    for (const c of list) {
+      const have = this.sellable(c.id);
+      if (have <= 0) continue;
+      const price = this.priceOf(c);
+      const units = Math.min(have, Math.ceil((need - this.coins) / price));
+      if (units <= 0) continue;
+      this.inventory[c.id] -= units;
+      this.coins += units * price;
+      this.stats.earned += units * price;
+      if (this.coins >= need) break;
+    }
+    return this.coins >= need;
   }
 
   sellAll() {
@@ -2504,6 +2536,7 @@ class PixelFarm {
       selectedCrop: this.selectedCrop,
       tutorialDone: this.tutorialDone,
       won: this.gameWon,
+      promoted: true,
       plots: this.plots.map((p) => ({
         x: p.x,
         y: p.y,
@@ -2608,6 +2641,7 @@ class PixelFarm {
       this.tutorialDone = true;
     }
 
+    if (!saved.promoted) this.promoteCrops(0); // один раз подтягиваем грядки к лучшему плоду
     this.relocateBuildings();
     this.updateUI();
     this.resize(true);
@@ -2866,7 +2900,7 @@ class PixelFarm {
       } else if (plot.state === 'empty' && plot.premium && plot.lastCrop) {
         // Автопосадка на золотой грядке (семена платные)
         const crop = this.autoCropFor(plot);
-        if (crop && this.coins >= crop.seedCost) {
+        if (crop && (this.coins >= crop.seedCost || this.autoSellFor(crop.seedCost))) {
           this.plantCrop(plot, crop, 0, 0, true);
         }
       }
