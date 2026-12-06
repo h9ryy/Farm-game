@@ -17,6 +17,7 @@ const MAX_SPAN = 8;   // ферму можно строить в любую ст
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
 const BASE = 96;      // базовый размер грядки при рисовании (дальше масштабируется)
 const SAVE_VERSION = 3;
+const MAX_DPR = 2;    // на телефонах рисуем в 1x–2x разрешении экрана (3 даст чуть чётче, но тяжелее для слабых телефонов)
 const GROW_TAP_MAX = 2; // сколько раз за один рост тап по ростку приносит монету
 const EMOJI_FONT = "'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
 
@@ -1021,7 +1022,7 @@ class PixelFarm {
     const left = cost !== null && this.plots.some((p) => this.canMakeMythic(p));
     if (left && this.coins >= cost) return;
     this.upgrading = false;
-    if (left) this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
   }
 
   // Сколько синих грядок можно улучшить до золотых: до 15 уровня 10, с 15 уровня все обычные
@@ -1116,7 +1117,7 @@ class PixelFarm {
     if (cost !== null && hasSlots && this.coins >= cost) return;
     this.placing = false;
     if (cost !== null && hasSlots) {
-      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+      this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
     }
   }
 
@@ -1159,14 +1160,14 @@ class PixelFarm {
     const left = this.plots.some((p) => this.canMakeGolden(p));
     if (left && this.coins >= this.goldenUpgradeCost()) return;
     this.upgrading = false;
-    if (left) this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
   }
 
   keepUpgrading() {
     const left = this.plots.some((p) => this.canUpgrade(p));
     if (left && this.coins >= this.plotUpgradeCost()) return;
     this.upgrading = false;
-    if (left) this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
   }
 
   placePlot(x, y) {
@@ -1349,8 +1350,8 @@ class PixelFarm {
 
   // Падающая звезда из обсерватории: летит через поле, её нужно поймать
   spawnStar() {
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+    const W = this.cw;
+    const H = this.ch;
     this.star = {
       t: 0,
       dur: 6.5,
@@ -1570,7 +1571,7 @@ class PixelFarm {
       if (this.bee.t >= this.bee.dur) {
         this.bee = null;
       } else {
-        this.bee.x = -30 + (this.canvas.width + 60) * (this.bee.t / this.bee.dur);
+        this.bee.x = -30 + (this.cw + 60) * (this.bee.t / this.bee.dur);
         this.bee.y = this.bee.y0 + Math.sin(this.bee.t * 3) * 30;
       }
     }
@@ -1697,9 +1698,25 @@ class PixelFarm {
     const wrap = this.canvas.parentElement;
     const w = wrap.clientWidth;
     const h = wrap.clientHeight;
-    if (this.canvas.width !== w || this.canvas.height !== h) snap = true;
-    this.canvas.width = w;
-    this.canvas.height = h;
+    if (this.cw !== w || this.ch !== h) snap = true;
+    this.cw = w; // логический размер поля (в CSS-пикселях): вся игра считает в нём
+    this.ch = h;
+
+    // Резкая картинка на телефонах: холст рисуется в реальном разрешении экрана.
+    // На ПК (большое окно) всё как раньше: коэффициент 1.
+    const phoneLike = w < 700 || h < 560 || h / w >= 1.4;
+    const dev = window.devicePixelRatio || 1;
+    this.dpr = phoneLike ? Math.max(1, Math.min(MAX_DPR, Math.ceil(dev - 0.01))) : 1;
+    const bw = Math.round(w * this.dpr);
+    const bh = Math.round(h * this.dpr);
+    if (this.canvas.width !== bw || this.canvas.height !== bh) {
+      this.canvas.width = bw;
+      this.canvas.height = bh;
+    }
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
+    // чётко (пиксель в пиксель), если коэффициент совпал с экраном, иначе мягкое сглаживание без «рваных» пикселей
+    this.canvas.style.imageRendering = phoneLike && this.dpr !== dev ? 'auto' : '';
     this.ctx.imageSmoothingEnabled = false;
 
     const cv = this.canvas.getBoundingClientRect();
@@ -1788,7 +1805,7 @@ class PixelFarm {
     // Места зданий на экране: деревья и камни фона там не рисуем, здания стоят на чистой траве
     const bt = autoTile + gap;
     this.sceneBlock = this.buildings.map((b) => ({ x: gx + (b.x - minX) * bt, y: gy + (b.y - minY) * bt, w: autoTile, h: autoTile }));
-    const key = `${w}x${h}x${horizon}x${this.sceneS}x` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
+    const key = `${w}x${h}x${this.dpr}x${horizon}x${this.sceneS}x` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
     if (key !== this.sceneryKey) {
       this.sceneryKey = key;
       this.horizon = horizon;
@@ -2036,17 +2053,17 @@ class PixelFarm {
     this.promoteCrops(levelBefore);
     this.buzz(40);
     sound.playUnlock();
-    this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, `УРОВЕНЬ ${this.level}!`, '#ffde59', 20);
+    this.addFloatingText(this.cw / 2, this.ch / 2, `УРОВЕНЬ ${this.level}!`, '#ffde59', 20);
     const opened = [...Object.values(CROPS), ...Object.values(BUILDINGS)].filter((c) => c.levelReq === this.level);
     opened.forEach((c, i) => {
-      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + i * 22, `ОТКРЫТО: ${c.icon} ${c.name}`, '#ffffff', 12);
+      this.addFloatingText(this.cw / 2, this.ch / 2 + 30 + i * 22, `ОТКРЫТО: ${c.icon} ${c.name}`, '#ffffff', 12);
     });
     if (LEVEL_CHESTS.includes(this.level)) {
       const bonus = Math.max(5 * this.priceOf(CROPS.wheat), Math.round(this.incomePerSec() * 90));
       this.coins += bonus;
       this.stats.earned += bonus;
-      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 + 30 + opened.length * 22, `СУНДУК УРОВНЯ +💰${this.fmtNum(bonus)}`, '#ffd23f', 12);
-      this.flyItem(this.canvas.width / 2, this.canvas.height / 2, '💰', 'coinsVal', 6);
+      this.addFloatingText(this.cw / 2, this.ch / 2 + 30 + opened.length * 22, `СУНДУК УРОВНЯ +💰${this.fmtNum(bonus)}`, '#ffd23f', 12);
+      this.flyItem(this.cw / 2, this.ch / 2, '💰', 'coinsVal', 6);
     }
     this.saveGame();
   }
@@ -2075,17 +2092,17 @@ class PixelFarm {
     const total = this.sellTotal();
     if (total <= 0) {
       sound.playClick();
-      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕЧЕГО ПРОДАВАТЬ!', '#ff4d4d');
+      this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕЧЕГО ПРОДАВАТЬ!', '#ff4d4d');
       return;
     }
     this.coins += total;
     this.stats.earned += total;
     Object.keys(CROPS).forEach((id) => (this.inventory[id] -= this.sellable(id)));
-    this.flyItem(this.canvas.width / 2, this.canvas.height / 2 - 40, '💰', 'coinsVal', 8);
+    this.flyItem(this.cw / 2, this.ch / 2 - 40, '💰', 'coinsVal', 8);
     this.buzz(25);
     sound.playSell();
-    this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2 - 40, `+💰${this.fmtNum(total)}`, '#ffde59', 20);
-    this.spawnHarvestParticles(this.canvas.width / 2, this.canvas.height / 2 - 40);
+    this.addFloatingText(this.cw / 2, this.ch / 2 - 40, `+💰${this.fmtNum(total)}`, '#ffde59', 20);
+    this.spawnHarvestParticles(this.cw / 2, this.ch / 2 - 40);
     this.updateUI();
     this.saveGame();
   }
@@ -2095,7 +2112,7 @@ class PixelFarm {
     const crop = CROPS[id];
     if (this.level < crop.levelReq) {
       sound.playClick();
-      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, `НУЖЕН УРОВЕНЬ ${crop.levelReq}`, '#ff4d4d');
+      this.addFloatingText(this.cw / 2, this.ch / 2, `НУЖЕН УРОВЕНЬ ${crop.levelReq}`, '#ff4d4d');
       return;
     }
     this.selectedCrop = id;
@@ -2729,8 +2746,8 @@ class PixelFarm {
       this.coins += q.reward;
       sound.playUnlock();
       this.buzz(40);
-      const cx = this.canvas.width / 2;
-      const cy = this.canvas.height / 2;
+      const cx = this.cw / 2;
+      const cy = this.ch / 2;
       this.addFloatingText(cx, cy - 60, 'ЗАДАНИЕ ВЫПОЛНЕНО!', '#ffde59', 14);
       this.addFloatingText(cx, cy - 36, `+💰${this.fmtNum(q.reward)}`, '#7bed9f', 14);
       this.flyItem(cx, cy - 40, '💰', 'coinsVal', 8);
@@ -2815,7 +2832,7 @@ class PixelFarm {
             this.lastDaily = today;
             this.streak = newStreak;
             this.coins += reward;
-            this.flyItem(this.canvas.width / 2, this.canvas.height / 2, '💰', 'coinsVal', 8);
+            this.flyItem(this.cw / 2, this.ch / 2, '💰', 'coinsVal', 8);
             sound.playSell();
             this.buzz(30);
             this.updateUI();
@@ -2954,7 +2971,9 @@ class PixelFarm {
   // ---------- ОТРИСОВКА ----------
   render() {
     const ctx = this.ctx;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const d = this.dpr || 1;
+    ctx.setTransform(d, 0, 0, d, 0, 0); // дальше всё рисуется в логических (CSS) пикселях
+    ctx.clearRect(0, 0, this.cw, this.ch);
     this.drawBackground();
     this.drawFarmland();
 
@@ -3060,8 +3079,8 @@ class PixelFarm {
   }
 
   launchRocket() {
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+    const W = this.cw;
+    const H = this.ch;
     const palettes = [
       ['#ff5a5a', '#ffd23f'], ['#7bed9f', '#ffffff'], ['#74b9ff', '#a29bfe'],
       ['#ffb347', '#ff6b81'], ['#f9ca24', '#ffffff'], ['#e056fd', '#7efff5'],
@@ -3089,7 +3108,7 @@ class PixelFarm {
       });
     }
     sound.playTone(130 + Math.random() * 150, 'triangle', 0.12, 0.06);
-    const cap = this.canvas.width < 600 ? 600 : 1500;
+    const cap = this.cw < 600 ? 600 : 1500;
     if (this.sparks.length > cap) this.sparks.splice(0, this.sparks.length - cap);
   }
 
@@ -3133,13 +3152,13 @@ class PixelFarm {
 
   drawFireworks() {
     const ctx = this.ctx;
-    const big = Math.round((this.canvas.width >= 600 ? 4 : 3) * Math.max(1, this.uiScale || 1));
+    const big = Math.round((this.cw >= 600 ? 4 : 3) * Math.max(1, this.uiScale || 1));
     ctx.save();
     // затемнение фона во время надписи
     if (this.winT >= 0 && this.winT < 5.4) {
       const a = Math.min(1, this.winT / 0.4, (5.4 - this.winT) / 0.6);
       ctx.fillStyle = `rgba(10, 10, 50, ${0.38 * a})`;
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.fillRect(0, 0, this.cw, this.ch);
     }
     this.rockets.forEach((r) => {
       ctx.fillStyle = '#ffffff';
@@ -3162,8 +3181,8 @@ class PixelFarm {
     const t = this.winT;
     if (t < 0 || t > 5) return;
     const ctx = this.ctx;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+    const W = this.cw;
+    const H = this.ch;
     const fade = Math.min(1, t / 0.3, (5 - t) / 0.7);
     const grow = 0.6 + 0.4 * Math.min(1, t / 0.5);
     const pulse = 1 + 0.03 * Math.sin(t * 6);
@@ -3191,15 +3210,16 @@ class PixelFarm {
   // Небо, холмы, трава, деревья, пруд. Рисуется один раз в отдельный холст.
   buildScenery() {
     const S = this.sceneS || 1;
-    const W = Math.ceil(this.canvas.width / S);
-    const H = Math.ceil(this.canvas.height / S);
+    const W = Math.ceil(this.cw / S);
+    const H = Math.ceil(this.ch / S);
     const hz = Math.round(this.horizon / S);
     const c = document.createElement('canvas');
-    c.width = this.canvas.width;
-    c.height = this.canvas.height;
+    const d = this.dpr || 1;
+    c.width = Math.round(this.cw * d);
+    c.height = Math.round(this.ch * d);
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
-    g.scale(S, S);
+    g.scale(S * d, S * d);
     const rnd = mulberry32(1337);
     const R = (x, y, w, h, col) => {
       g.fillStyle = col;
@@ -3344,10 +3364,10 @@ class PixelFarm {
   drawBackground() {
     const ctx = this.ctx;
     const S = this.sceneS || 1;
-    const W = this.canvas.width / S;
-    const H = this.canvas.height / S;
+    const W = this.cw / S;
+    const H = this.ch / S;
     const now = Date.now();
-    if (this.bg) ctx.drawImage(this.bg, 0, 0);
+    if (this.bg) ctx.drawImage(this.bg, 0, 0, this.cw, this.ch);
     const top = (this.skyTop || 130) / S;
     const horizonV = this.horizon / S;
     ctx.save();
@@ -3413,7 +3433,7 @@ class PixelFarm {
     if (cells.length === 0) return;
     const t = this.tile;
     const gp = this.gap;
-    const H = this.canvas.height;
+    const H = this.ch;
     const set = new Set(cells.map((c) => `${c.x},${c.y}`));
     const has = (x, y) => set.has(`${x},${y}`);
     const half = gp / 2;

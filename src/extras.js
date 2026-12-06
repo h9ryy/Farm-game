@@ -238,8 +238,8 @@ export function installExtras(PF) {
 
   P.startMove = function (what) {
     sound.ensureContext();
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+    const W = this.cw;
+    const H = this.ch;
     if (what === 'plot') {
       const movable = new Set(this.plots.filter((p) => plotMoveSlots(this, p).length > 0));
       if (movable.size === 0) {
@@ -308,7 +308,7 @@ export function installExtras(PF) {
     const m = this.moving;
     if (!m || m.stage !== 'place' || !m.slots.some((s) => s.x === x && s.y === y)) return;
     if (this.coins < m.cost) {
-      this.addFloatingText(this.canvas.width / 2, this.canvas.height / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+      this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
       this.moving = null;
       this.placing = false;
       this.updateUI();
