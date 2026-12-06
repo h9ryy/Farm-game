@@ -1751,10 +1751,8 @@ class PixelFarm {
     // Какой формы можно строить ферму: на компьютере 8x8, на телефоне форма под экран
     // (стоя выше и уже, лёжа шире и ниже), тогда клетки получаются крупнее
     if (touchLike) {
-      const r = (w / h) * (h > w ? 1.45 : 1);
-      const c = Math.max(5, Math.min(10, Math.floor(Math.sqrt(64 * r))));
-      this.spanW = c;
-      this.spanH = Math.max(5, Math.min(10, Math.floor(64 / c)));
+      this.spanW = 10; // на телефоне ферма до 10 клеток в ширину
+      this.spanH = 7;  // и до 7 в высоту (меньше число = крупнее грядки)
     } else {
       this.spanW = MAX_SPAN;
       this.spanH = MAX_SPAN;
