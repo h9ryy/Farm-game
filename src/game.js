@@ -17,7 +17,12 @@ const MAX_SPAN = 8;   // ферму можно строить в любую ст
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
 const BASE = 96;      // базовый размер грядки при рисовании (дальше масштабируется)
 const SAVE_VERSION = 3;
-const MAX_DPR = 2;    // на телефонах рисуем в 1x–2x разрешении экрана (3 даст чуть чётче, но тяжелее для слабых телефонов)
+// Настоящий телефон или планшет (основной ввод пальцем). Компьютер с мышкой сюда не попадает,
+// даже если окно маленькое или масштаб браузера увеличен: там всё остаётся как раньше.
+function isTouchDevice() {
+  return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+const MAX_DPR = 2;   // на телефонах рисуем в 1x–2x разрешении экрана (3 даст чуть чётче, но тяжелее для слабых телефонов)
 const GROW_TAP_MAX = 2; // сколько раз за один рост тап по ростку приносит монету
 const EMOJI_FONT = "'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
 
@@ -389,20 +394,20 @@ const ICONS = {
   cart: [
     '................',
     'kkk.............',
-    'SSSk............',
-    'SSSSkkkkkkkkkkkk',
-    'kkSSrrrrrrrrrrrr',
-    '..kSrrrRrRrRrRrr',
-    '..kSSrrrrrrrrrrk',
-    '..kSSkRRRRRRRRk.',
-    '..kSSkkrrrrrrk..',
-    '..kSSkkkRRRRkkk.',
-    '...kSSSSSSSSSSSk',
-    '....kkSkkkkkSkk.',
-    '....kSSSk.kSSSk.',
-    '....kStSk.kStSk.',
-    '....kSSSk.kSSSk.',
-    '.....kkk...kkk..',
+    'sSSk............',
+    '.kSkkkkkkkkkkkk.',
+    '..kSkrrrrrrrrrk.',
+    '..kSkrRrRrRrRrk.',
+    '..kSkrrrrrrrrrk.',
+    '...kSkRRRRRRRk..',
+    '...kSSkkkkkkk...',
+    '....kSSSSSSSk...',
+    '....kkkk.kkkk...',
+    '....kttk.kttk...',
+    '....kttk.kttk...',
+    '....kkkk.kkkk...',
+    '................',
+    '................',
   ],
   gear: [
     '......kkk.......',
@@ -1704,7 +1709,7 @@ class PixelFarm {
 
     // Резкая картинка на телефонах: холст рисуется в реальном разрешении экрана.
     // На ПК (большое окно) всё как раньше: коэффициент 1.
-    const phoneLike = w < 700 || h < 560 || h / w >= 1.4;
+    const phoneLike = (w < 700 || h < 560 || h / w >= 1.4) && isTouchDevice();
     const dev = window.devicePixelRatio || 1;
     this.dpr = phoneLike ? Math.max(1, Math.min(MAX_DPR, Math.ceil(dev - 0.01))) : 1;
     const bw = Math.round(w * this.dpr);
@@ -1767,9 +1772,15 @@ class PixelFarm {
 
     // Какой формы можно строить ферму: на компьютере 8x8, на телефоне форма под экран
     // (стоя выше и уже, лёжа шире и ниже), тогда клетки получаются крупнее
-    if (touchLike) {
-      this.spanW = 10; // на телефоне ферма до 10 клеток в ширину
+    if (touchLike && isTouchDevice()) {
+      this.spanW = 10; // на настоящем телефоне ферма до 10 клеток в ширину
       this.spanH = 7;  // и до 7 в высоту (меньше число = крупнее грядки)
+    } else if (touchLike) {
+      // маленькое окно на компьютере: форма под экран, как было раньше
+      const r = (w / h) * (h > w ? 1.45 : 1);
+      const c = Math.max(5, Math.min(10, Math.floor(Math.sqrt(64 * r))));
+      this.spanW = c;
+      this.spanH = Math.max(5, Math.min(10, Math.floor(64 / c)));
     } else {
       this.spanW = MAX_SPAN;
       this.spanH = MAX_SPAN;
@@ -2401,7 +2412,7 @@ class PixelFarm {
         const power = String(+this.bpow(def.id).toFixed(2)).replace('.', ',');
         const iconKey = lvl > 1 ? `b:${def.id}:${lvl}` : 'b:' + def.id;
         if (!this.shopIcons[iconKey]) this.shopIcons[iconKey] = this.buildingIcon(def.id, lvl);
-        const stars = '★'.repeat(lvl) + '☆'.repeat(BUILDING_LEVEL_MAX - lvl);
+        const stars = Array.from({ length: BUILDING_LEVEL_MAX }, (_, i) => `<span class="star${i < lvl ? ' on' : ''}">★</span>`).join('');
         return card(ico(iconKey), def.name, def.desc, `${stars} Уровень ${lvl} из ${BUILDING_LEVEL_MAX}, сила ×${power}`, 'bl:' + def.id, canUp, maxed, maxed ? 'МАКС' : '⬆💰' + this.fmtNum(upCost), 'built tier' + lvl);
       }
       const built = false;

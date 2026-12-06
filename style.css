@@ -606,3 +606,65 @@ html, body {
   #shopModal .up-lvl { font-size: 7px; margin-bottom: 0; line-height: 1.4; }
   #shopModal .up-buy { min-width: 64px; padding: 7px 4px; font-size: 8px; border-width: 3px; }
 }
+
+/* =====================================================================
+   Телефон лёжа: компактный интерфейс, чтобы ферма была главной.
+   Блок добавлен в конец и перекрывает правила выше. Чтобы вернуть как было, удали его целиком.
+   ===================================================================== */
+@media (max-height: 560px) and (orientation: landscape) {
+  :root { --seed-w: calc(var(--u) * 24); }
+
+  .hud-top { top: max(calc(var(--u) * 0.5), env(safe-area-inset-top)); gap: calc(var(--u) * 0.4); }
+  .hud-row { gap: calc(var(--u) * 0.4); }
+
+  /* строка показателей: ниже и меньше */
+  .hud-stats .hud-box {
+    padding: calc(var(--u) * 0.35) calc(var(--u) * 0.9);
+    gap: calc(var(--u) * 0.6);
+    border-width: max(2px, calc(var(--u) * 0.35));
+    box-shadow: inset -2px -2px 0 #e6d3af, inset 2px 2px 0 #ffffff;
+  }
+  .hud-label { font-size: calc(var(--u) * 1.9); }
+  .hud-value { font-size: calc(var(--u) * 1.9); }
+  .level-box .hud-label { font-size: calc(var(--u) * 1.4); }
+  .xp-bar { width: calc(var(--u) * 7); height: calc(var(--u) * 1.2); }
+  .hud-actions .pixel-btn { border-width: max(2px, calc(var(--u) * 0.35)); }
+  .shop-btn { padding: calc(var(--u) * 0.3) calc(var(--u) * 1); font-size: calc(var(--u) * 2.4); box-shadow: inset -2px -2px 0 #e6d3af, inset 2px 2px 0 #ffffff; }
+  .sell-btn { min-width: calc(var(--u) * 19); font-size: calc(var(--u) * 1.5); padding: calc(var(--u) * 0.4) calc(var(--u) * 1.1); box-shadow: inset -2px -2px 0 #d48b00, inset 2px 2px 0 #ffea9f; }
+
+  /* задание: тонкая полоска в одну строку: текст, полоса, счёт, награда */
+  .quest-box {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.8);
+    padding: calc(var(--u) * 0.3) calc(var(--u) * 0.9);
+    border-width: max(2px, calc(var(--u) * 0.3));
+    box-shadow: none;
+    background: rgba(255, 248, 231, 0.92);
+  }
+  /* порядок слева направо: текст, полоса, счёт, награда; всё по центру строки, один размер шрифта */
+  .quest-box { line-height: 1; }
+  .quest-top { display: contents; }
+  .quest-text { order: 1; flex: 0 0 34%; min-width: 0; font-size: calc(var(--u) * 1.25); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quest-bottom { order: 2; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 0.8); }
+  .quest-bar { flex: 1 1 0; min-width: 0; height: calc(var(--u) * 1.1); border-width: 2px; }
+  .quest-count { flex: none; min-width: 12em; text-align: right; font-size: calc(var(--u) * 1.25); line-height: 1; }
+  .quest-reward { order: 3; flex: none; min-width: 8em; text-align: right; font-size: calc(var(--u) * 1.25); line-height: 1; }
+
+  /* панель семян: уже и плотнее */
+  .seed-bar { top: calc(var(--hud-h, 56px) + var(--u) * 0.5); bottom: calc(var(--u) * 0.5); gap: calc(var(--u) * 0.4); padding: calc(var(--u) * 0.3); }
+  .seed-btn { padding: calc(var(--u) * 0.3) 0 calc(var(--u) * 0.25); border-width: max(2px, calc(var(--u) * 0.35)); box-shadow: inset -2px -2px 0 #e6d3af, inset 2px 2px 0 #ffffff; }
+  .seed-icon { height: calc(var(--u) * 3.9); }
+  .seed-img { width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); }
+  .seed-q { font-size: calc(var(--u) * 2.6); }
+  .seed-btn[data-state="hidden"] .seed-q { font-size: calc(var(--u) * 3.2); }
+  .seed-info { font-size: calc(var(--u) * 1); }
+}
+
+@media (max-height: 340px) and (orientation: landscape) {
+  :root { --seed-w: calc(var(--u) * 31); }
+}
+
+/* Звёзды уровня здания в магазине: получено = жёлтая, остальные серые */
+.star { color: #cfc6b4; text-shadow: 1px 1px 0 #a89c84; margin-right: 1px; }
+.star.on { color: #ffc400; text-shadow: 1px 1px 0 #7a4d00, 0 0 4px rgba(255, 210, 63, 0.8); }
