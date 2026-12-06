@@ -2,6 +2,7 @@ import { sound } from './audio.js';
 import { sdk } from './sdk.js';
 import { installExtras } from './extras.js';
 import { installDragon } from './dragon.js';
+import { installFruitIcons } from './fruiticons.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
 import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
 
@@ -2813,7 +2814,7 @@ class PixelFarm {
     // 1. Что созрело, пока игрока не было
     const gains = Object.entries(this.offlineGains);
     if (gains.length > 0 && this.awaySeconds >= 30) {
-      const lines = gains.map(([id, n]) => `${CROPS[id].icon} × ${n}`).join('&nbsp;&nbsp;');
+      const lines = gains.map(([id, n]) => `${this.iconHtml ? this.iconHtml(id) : CROPS[id].icon} × ${n}`).join('&nbsp;&nbsp;');
       this.popupQueue.push({
         title: 'С ВОЗВРАЩЕНИЕМ!',
         body: `Пока тебя не было, созрело:<div class="popup-big">${lines}</div>`,
@@ -4321,5 +4322,6 @@ class PixelFarm {
 window.addEventListener('DOMContentLoaded', () => {
   installExtras(PixelFarm);
   installDragon(PixelFarm);
+  installFruitIcons(PixelFarm);
   window.pixelFarm = new PixelFarm();
 });
