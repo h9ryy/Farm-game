@@ -257,6 +257,44 @@ class SoundManager {
     } catch (e) {}
   }
 
+  // Рёв дракона: низкий гул с рычанием вниз и шумом дыхания (звучит редко, поэтому можно погромче)
+  playRoar() {
+    if (this.muted || this.paused) return;
+    this.ensureContext();
+    if (!this.ctx || !this.gate('roar', 600) || !this.take(1.2)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      this.tone('sawtooth', 130, t0, 1.1, this.envelope(t0, 0.08, 0.16, 1.1, this.soft), 55);
+      this.tone('square', 66, t0 + 0.05, 1.0, this.envelope(t0 + 0.05, 0.1, 0.1, 1.0, this.soft), 38);
+      this.noise(t0, 0.9, 'lowpass', 520, 0.2, this.soft, 0.8);
+    } catch (e) {}
+  }
+
+  // Короткое рычание при взлёте дракона: тише и короче полного рёва
+  playGrowl() {
+    if (this.muted || this.paused) return;
+    this.ensureContext();
+    if (!this.ctx || !this.gate('growl', 400) || !this.take(0.6)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      this.tone('sawtooth', 150, t0, 0.5, this.envelope(t0, 0.05, 0.1, 0.5, this.soft), 70);
+      this.tone('square', 75, t0 + 0.03, 0.45, this.envelope(t0 + 0.03, 0.06, 0.06, 0.45, this.soft), 45);
+      this.noise(t0, 0.4, 'lowpass', 480, 0.12, this.soft, 0.8);
+    } catch (e) {}
+  }
+
+  // Гул, когда поднимается гора: долгий низкий рокот
+  playRumble() {
+    if (this.muted || this.paused) return;
+    this.ensureContext();
+    if (!this.ctx || !this.gate('rumble', 600) || !this.take(1.6)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      this.tone('sine', 62, t0, 1.8, this.envelope(t0, 0.3, 0.3, 1.8, this.soft), 34);
+      this.noise(t0, 1.7, 'lowpass', 260, 0.22, this.soft, 0.7);
+    } catch (e) {}
+  }
+
   // Посадка семени: мягкий глухой «туп» и шорох земли
   playPlant() {
     if (this.muted || this.paused) return;

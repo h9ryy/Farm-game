@@ -1,6 +1,7 @@
 import { sound } from './audio.js';
 import { sdk } from './sdk.js';
 import { installExtras } from './extras.js';
+import { installDragon } from './dragon.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
 import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
 
@@ -17,11 +18,6 @@ const MAX_SPAN = 8;   // ферму можно строить в любую ст
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
 const BASE = 96;      // базовый размер грядки при рисовании (дальше масштабируется)
 const SAVE_VERSION = 3;
-// Настоящий телефон или планшет (основной ввод пальцем). Компьютер с мышкой сюда не попадает,
-// даже если окно маленькое или масштаб браузера увеличен: там всё остаётся как раньше.
-function isTouchDevice() {
-  return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-}
 const MAX_DPR = 2;   // на телефонах рисуем в 1x–2x разрешении экрана (3 даст чуть чётче, но тяжелее для слабых телефонов)
 const GROW_TAP_MAX = 2; // сколько раз за один рост тап по ростку приносит монету
 const EMOJI_FONT = "'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
@@ -1709,7 +1705,7 @@ class PixelFarm {
 
     // Резкая картинка на телефонах: холст рисуется в реальном разрешении экрана.
     // На ПК (большое окно) всё как раньше: коэффициент 1.
-    const phoneLike = (w < 700 || h < 560 || h / w >= 1.4) && isTouchDevice();
+    const phoneLike = w < 700 || h < 560 || h / w >= 1.4;
     const dev = window.devicePixelRatio || 1;
     this.dpr = phoneLike ? Math.max(1, Math.min(MAX_DPR, Math.ceil(dev - 0.01))) : 1;
     const bw = Math.round(w * this.dpr);
@@ -1742,7 +1738,7 @@ class PixelFarm {
     root.setProperty('--hud-h', `${Math.round(hudRect.bottom)}px`);
     root.setProperty('--bar-h', `${side ? 0 : barEl.offsetHeight}px`);
 
-    const ax0 = 12;
+    const ax0 = 12 + (this._dragonLeft || 0); // слева место под секретную гору (если куплена)
     const ax1 = w - right;
     const ay0 = top;
     const ay1 = h - bottom;
@@ -1772,15 +1768,9 @@ class PixelFarm {
 
     // Какой формы можно строить ферму: на компьютере 8x8, на телефоне форма под экран
     // (стоя выше и уже, лёжа шире и ниже), тогда клетки получаются крупнее
-    if (touchLike && isTouchDevice()) {
-      this.spanW = 10; // на настоящем телефоне ферма до 10 клеток в ширину
+    if (touchLike) {
+      this.spanW = 10; // на телефоне ферма до 10 клеток в ширину
       this.spanH = 7;  // и до 7 в высоту (меньше число = крупнее грядки)
-    } else if (touchLike) {
-      // маленькое окно на компьютере: форма под экран, как было раньше
-      const r = (w / h) * (h > w ? 1.45 : 1);
-      const c = Math.max(5, Math.min(10, Math.floor(Math.sqrt(64 * r))));
-      this.spanW = c;
-      this.spanH = Math.max(5, Math.min(10, Math.floor(64 / c)));
     } else {
       this.spanW = MAX_SPAN;
       this.spanH = MAX_SPAN;
@@ -1815,7 +1805,8 @@ class PixelFarm {
     const horizon = Math.round(Math.max(70, Math.min(top + 60, h * 0.3)));
     // Места зданий на экране: деревья и камни фона там не рисуем, здания стоят на чистой траве
     const bt = autoTile + gap;
-    this.sceneBlock = this.buildings.map((b) => ({ x: gx + (b.x - minX) * bt, y: gy + (b.y - minY) * bt, w: autoTile, h: autoTile }));
+    this.sceneBlock = this.buildings.map((b) => ({ x: gx + (b.x - minX) * bt, y: gy + (b.y - minY) * bt, w: autoTile, h: autoTile }))
+      .concat(this.dragonBlock ? this.dragonBlock(w, h, horizon, top, gy, autoTile) : []);
     const key = `${w}x${h}x${this.dpr}x${horizon}x${this.sceneS}x` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
     if (key !== this.sceneryKey) {
       this.sceneryKey = key;
@@ -2576,6 +2567,7 @@ class PixelFarm {
       selectedCrop: this.selectedCrop,
       tutorialDone: this.tutorialDone,
       won: this.gameWon,
+      dragon: this.dragonSave ? this.dragonSave() : null,
       promoted: true,
       plots: this.plots.map((p) => ({
         x: p.x,
@@ -2643,6 +2635,7 @@ class PixelFarm {
         });
       }
       this.gameWon = !!saved.won || this.hasBuilding('wheel');
+      if (this.restoreDragon) this.restoreDragon(saved);
       this.tutorialDone = !!saved.tutorialDone;
       if (Array.isArray(saved.plots)) {
         // Старые координаты грядок из версии 2 (по номеру)
@@ -3282,7 +3275,7 @@ class PixelFarm {
     }
 
     // Пруд сбоку
-    const pondX = W * (rnd() < 0.5 ? 0.12 : 0.88);
+    const pondX = W * (rnd() < 0.5 && !this.dragon ? 0.12 : 0.88); // с горой дракона пруд только справа
     const pondY = hz + (H - hz) * 0.5;
     const prx = Math.max(48, Math.min(W * 0.07, 120));
     const pry = Math.round(prx * 0.55);
@@ -4327,5 +4320,6 @@ class PixelFarm {
 
 window.addEventListener('DOMContentLoaded', () => {
   installExtras(PixelFarm);
+  installDragon(PixelFarm);
   window.pixelFarm = new PixelFarm();
 });
