@@ -65,7 +65,7 @@ export function installDragon(PF) {
   };
   P.restoreDragon = function (saved) {
     if (saved && saved.dragon && Number.isInteger(saved.dragon.lvl)) {
-      this.dragon = { lvl: clamp(saved.dragon.lvl, 1, BUILDING_LEVEL_MAX), t: BUILDING_SETTINGS.dragonInterval - 12, fly: null, show: null };
+      this.dragon = { lvl: BUILDING_LEVEL_MAX, t: BUILDING_SETTINGS.dragonInterval - 12, fly: null, show: null };
     }
   };
 
@@ -113,7 +113,7 @@ export function installDragon(PF) {
       return;
     }
     this.coins -= SECRET_BUILDING.cost;
-    this.dragon = { lvl: 1, t: 0, fly: null, show: { t: 0, rumbled: false, landed: false } };
+    this.dragon = { lvl: BUILDING_LEVEL_MAX, t: 0, fly: null, show: { t: 0, rumbled: false, landed: false } }; // сразу 3 уровень, улучшений нет
     this._shopKey = '';
     this.closeShop();
     this.buzz(60);
@@ -181,8 +181,8 @@ export function installDragon(PF) {
       const can = !maxed && this.coins >= cost;
       const power = String(+this.bpow('dragon').toFixed(2)).replace('.', ',');
       const stars = Array.from({ length: BUILDING_LEVEL_MAX }, (_, i) => `<span class="star${i < lvl ? ' on' : ''}">★</span>`).join('');
-      html = this.secretCard(this.shopIcon(k), S.name, S.desc, `${stars} Уровень ${lvl} из ${BUILDING_LEVEL_MAX}, сила ×${power}`,
-        'sx:up', can, maxed || !can, maxed ? 'МАКС' : '⬆💰' + this.fmtNum(cost), 'secret-card built tier' + lvl);
+      html = this.secretCard(this.shopIcon(k), S.name, S.desc, `Награда ×${power}`,
+        'sx:up', false, true, 'ЕСТЬ', 'secret-card built tier' + lvl);
     }
     list.insertAdjacentHTML('beforeend', '<div class="shop-title">СЕКРЕТ</div>' + html);
   };
