@@ -1,10 +1,9 @@
 import { sound } from './audio.js';
 import { sdk } from './sdk.js';
 import { installExtras } from './extras.js';
-import { installDragon } from './dragon.js';
 import { installFruitIcons } from './fruiticons.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
-import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES } from './data.js';
+import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES, SECRET_BUILDING, SECRET_TOWER, SECRET_GATE } from './data.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
@@ -1741,6 +1740,7 @@ class PixelFarm {
 
     const ax0 = 12 + (this._dragonLeft || 0); // слева место под секретную гору (если куплена)
     const ax1 = w - right;
+    this._ax1 = ax1; // правая граница поля (до панели семян)
     const ay0 = top;
     const ay1 = h - bottom;
     const availW = Math.max(60, ax1 - ax0);
@@ -1807,7 +1807,7 @@ class PixelFarm {
     // Места зданий на экране: деревья и камни фона там не рисуем, здания стоят на чистой траве
     const bt = autoTile + gap;
     this.sceneBlock = this.buildings.map((b) => ({ x: gx + (b.x - minX) * bt, y: gy + (b.y - minY) * bt, w: autoTile, h: autoTile }))
-      .concat(this.dragonBlock ? this.dragonBlock(w, h, horizon, top, gy, autoTile) : []);
+      .concat(this.dragonBlock ? this.dragonBlock(w, h, horizon, top, gy, autoTile, ax1) : []);
     const key = `${w}x${h}x${this.dpr}x${horizon}x${this.sceneS}x` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
     if (key !== this.sceneryKey) {
       this.sceneryKey = key;
@@ -3276,10 +3276,17 @@ class PixelFarm {
     }
 
     // Пруд сбоку
-    const pondX = W * (rnd() < 0.5 && !this.dragon ? 0.12 : 0.88); // с горой дракона пруд только справа
-    const pondY = hz + (H - hz) * 0.5;
+    const pondSide = rnd() < 0.5 && !this.dragon ? 0.12 : 0.88; // с горой дракона пруд только справа
     const prx = Math.max(48, Math.min(W * 0.07, 120));
     const pry = Math.round(prx * 0.55);
+    let pondX = W * pondSide;
+    let pondY = hz + (H - hz) * 0.5;
+    if (this._pond) {
+      pondX = this._pond.x / S; // со Звёздными вратами пруд там, где стоят врата
+      pondY = this._pond.y / S;
+    } else if (pondSide > 0.5 && this._ax1) {
+      pondX = Math.min(pondX, this._ax1 / S - prx - 14); // не прячем пруд за панелью семян
+    }
     blob(pondX, pondY, prx + 10, pry + 8, '#cdb883');
     blob(pondX, pondY, prx, pry, '#3f97e0');
     blob(pondX - 6, pondY - 4, prx * 0.7, pry * 0.6, '#5db5f5');
@@ -4319,9 +4326,1986 @@ class PixelFarm {
   }
 }
 
+// =====================================================================================
+// СЕКРЕТНЫЕ ЗДАНИЯ (после Космического колеса): Гора дракона, Башня времени, Звёздные врата.
+//  1) «Гора дракона» (25 млрд): раз в ~45 с дракон взлетает над полем, тапни по нему: монеты и опыт.
+//  2) «Башня времени» (50 млрд): раз в 90 с тапни по башне, и все растущие посевы мгновенно созревают.
+//  3) «Звёздные врата» (200 млрд): раз в 75 с из врат в пруду выплывает космический кит и роняет звёзды, лови их.
+// Каждое следующее здание открывается после предыдущего, у всех сразу максимальный уровень, улучшений нет.
+// Цены и интервалы: data.js (SECRET_BUILDING, SECRET_TOWER, SECRET_GATE и dragon* в BUILDING_SETTINGS).
+// Подключается в самом низу файла строкой installSecrets(PixelFarm). Всё внутри одной функции, чтобы имена не пересекались.
+// =====================================================================================
+function installSecrets(PF) {
+    // ---------- Рисунки (пиксель-арт кодом) ----------
+  // ===== РИСУНКИ СЕКРЕТОВ: Гора дракона, Башня времени, Звёздные врата (и космический кит), значки магазина =====
+  // Всё рисуется кодом по пикселям (внешних картинок нет).
+
+  // ---------- Маленький «пиксельный холст» ----------
+  // grid.set(x, y, цвет) ставит один пиксель, toCanvas() превращает всё в обычный холст.
+  function makeGrid(w, h) {
+    const px = new Array(w * h).fill(null);
+    return {
+      w,
+      h,
+      px,
+      set(x, y, col) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = col;
+      },
+      get(x, y) {
+        return x >= 0 && y >= 0 && x < w && y < h ? px[y * w + x] : null;
+      },
+      rect(x, y, rw, rh, col) {
+        for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) this.set(x + i, y + j, col);
+      },
+      toCanvas() {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d');
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const col = px[y * w + x];
+            if (col) {
+              g.fillStyle = col;
+              g.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+        return c;
+      },
+    };
+}
+
+  function inPoly(pts, x, y) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i];
+      const [xj, yj] = pts[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+}
+
+  // Закрашивает многоугольник. Сверху светлая полоска, снизу тёмная, по краю тёмный контур: получается «пиксель-арт».
+  function part(grid, pts, c) {
+    const { w, h } = grid;
+    let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    pts.forEach(([x, y]) => {
+      x0 = Math.min(x0, Math.floor(x)); x1 = Math.max(x1, Math.ceil(x));
+      y0 = Math.min(y0, Math.floor(y)); y1 = Math.max(y1, Math.ceil(y));
+    });
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w - 1, x1); y1 = Math.min(h - 1, y1);
+    const mask = new Uint8Array(w * h);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inPoly(pts, x + 0.5, y + 0.5)) mask[y * w + x] = 1;
+    const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x] === 1;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!at(x, y)) continue;
+        let col = c.base;
+        if (!at(x, y - 2) || (!at(x - 1, y - 1) && !at(x - 2, y))) col = c.hi || c.base;
+        else if (!at(x, y + 2) || !at(x + 2, y + 1)) col = c.lo || c.base;
+        if (!c.noEdge && (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1))) col = c.edge;
+        grid.set(x, y, col);
+      }
+    }
+}
+
+  function line(grid, x0, y0, x1, y1, col, thick = 1) {
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy;
+    for (;;) {
+      for (let j = 0; j < thick; j++) for (let i = 0; i < thick; i++) grid.set(x0 + i, y0 + j, col);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x0 += sx; }
+      if (e2 < dx) { err += dx; y0 += sy; }
+    }
+}
+
+  function mulberry(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+  // ======================= ДРАКОН =======================
+  // Цвета по уровню здания: 1 красный, 2 багровый с золотыми рогами, 3 тёмный с золотом и огнём
+  const PALS = {
+    1: {
+      body: { base: '#d1362b', hi: '#f2674f', lo: '#9c1f26', edge: '#34090f' },
+      belly: { base: '#f3c969', hi: '#ffe39a', lo: '#d29a3a', edge: '#34090f' },
+      wing: { base: '#8a1f3d', hi: '#b8335c', lo: '#5a1229', edge: '#34090f' },
+      horn: '#efe3c4', hornLo: '#b9a77f', spike: '#f3c969', eye: '#ffe14a', claw: '#f4efe0', bone: '#3a0c16',
+    },
+    2: {
+      body: { base: '#b3202f', hi: '#e04a54', lo: '#7d1220', edge: '#2a060d' },
+      belly: { base: '#ffd23f', hi: '#fff0a0', lo: '#d9a21f', edge: '#2a060d' },
+      wing: { base: '#6e1a4a', hi: '#a03470', lo: '#44102e', edge: '#2a060d' },
+      horn: '#ffd23f', hornLo: '#d9a21f', spike: '#ffd23f', eye: '#ffffff', claw: '#fff0a0', bone: '#2a060d',
+    },
+    3: {
+      body: { base: '#8f1428', hi: '#c93a4c', lo: '#5c0a1a', edge: '#1d0409' },
+      belly: { base: '#ffd23f', hi: '#fff6b8', lo: '#e0a41c', edge: '#1d0409' },
+      wing: { base: '#4c1170', hi: '#7a2fa6', lo: '#2f0a47', edge: '#1d0409' },
+      horn: '#fff3a0', hornLo: '#ffd23f', spike: '#ff9a1f', eye: '#7ffcff', claw: '#fff6b8', bone: '#1d0409',
+    },
+  };
+
+  // Перепонка крыла: плечо S, запястье Wr, кончики пальцев tips (с «зубчиками» между ними)
+  function wing(g, S, Wr, tips, pal, far) {
+    const pts = [S, Wr, tips[0]];
+    for (let i = 1; i < tips.length; i++) {
+      const a = tips[i - 1];
+      const b = tips[i];
+      const mx = (a[0] + b[0]) / 2 + (S[0] - (a[0] + b[0]) / 2) * 0.22;
+      const my = (a[1] + b[1]) / 2 + (S[1] - (a[1] + b[1]) / 2) * 0.22;
+      pts.push([mx, my], b);
+    }
+    const col = far ? { base: pal.wing.lo, hi: pal.wing.base, lo: pal.wing.lo, edge: pal.wing.edge } : pal.wing;
+    part(g, pts, col);
+    const bone = far ? pal.wing.edge : pal.bone;
+    line(g, S[0], S[1], Wr[0], Wr[1], bone, 2);
+    tips.forEach((t) => line(g, Wr[0], Wr[1], t[0], t[1], bone, 1));
+    g.rect(Math.round(Wr[0]) - 1, Math.round(Wr[1]) - 2, 3, 3, pal.horn); // коготь на «локте»
+}
+
+  // Голова грозного дракона: рога, прищуренный глаз, оскал с зубами.
+  // (hx, hy) — верхний левый угол головы, jaw — на сколько опущена нижняя челюсть
+  function head(g, hx, hy, pal, jaw) {
+    const T = (pts) => pts.map(([x, y]) => [x + hx, y + hy]);
+    // рога сзади
+    part(g, T([[4, 3], [-6, -1], [-12, -7], [-4, -3], [6, -1]]), { base: pal.horn, hi: '#ffffff', lo: pal.hornLo, edge: pal.body.edge });
+    part(g, T([[2, 6], [-8, 5], [-15, 3], [-6, 2], [4, 3]]), { base: pal.hornLo, hi: pal.horn, lo: pal.hornLo, edge: pal.body.edge });
+    // нижняя челюсть
+    part(g, T([[7, 12 + jaw], [19, 12 + jaw], [25, 13 + jaw], [26, 15 + jaw], [18, 17 + jaw], [8, 17 + jaw]]), pal.body);
+    // пасть
+    g.rect(hx + 9, hy + 10, 17, 3 + jaw, '#2a0509');
+    if (jaw > 0) g.rect(hx + 12, hy + 12 + Math.min(jaw, 2), 11, 1, '#ff5a3c'); // язык
+    // верхняя часть головы и морда
+    part(g, T([[0, 6], [6, 0], [17, 0], [25, 5], [27, 9], [20, 10], [10, 11], [2, 11]]), pal.body);
+    // зубы
+    [11, 15, 19, 23].forEach((x, i) => g.rect(hx + x, hy + 10, 2, 2 + (i % 2), '#ffffff'));
+    [13, 17, 21].forEach((x) => g.rect(hx + x, hy + 11 + jaw, 2, 2, '#f4efe0'));
+    // нос и ноздря
+    g.rect(hx + 24, hy + 6, 2, 2, pal.body.edge);
+    // глаз: жёлтый, а над ним тёмная сердитая бровь, сползающая к носу
+    g.rect(hx + 11, hy + 4, 4, 3, pal.eye);
+    g.rect(hx + 13, hy + 5, 2, 2, '#1a0306');
+    line(g, hx + 8, hy + 2, hx + 16, hy + 5, pal.body.edge, 2);
+    g.rect(hx + 17, hy + 1, 2, 2, pal.body.lo);
+    g.rect(hx + 20, hy + 2, 3, 1, pal.body.hi);
+}
+
+  // Шипы вдоль спины: список [x, y]
+  function spikes(g, list, pal, s = 1) {
+    list.forEach(([x, y]) => {
+      g.rect(x, y, 2 * s, 3 * s, pal.spike);
+      g.rect(x, y, 1 * s, 3 * s, '#fff3c0');
+      g.rect(x, y + 3 * s, 2 * s, 1, pal.body.edge);
+    });
+}
+
+  function claws(g, list, pal) {
+    list.forEach(([x, y]) => {
+      g.rect(x, y, 1, 3, pal.claw);
+      g.rect(x, y + 3, 1, 1, pal.body.edge);
+    });
+}
+
+  // ----- Дракон сидит на вершине. wingPose: 0 крылья подняты, 1 раскрыты шире. jaw: 0 пасть чуть приоткрыта, 3 рычит.
+  function drawPerched(lvl, wingPose = 0, jaw = 1) {
+    const pal = PALS[lvl] || PALS[1];
+    const g = makeGrid(88, 74);
+    const dx = 6;
+    const dy = 10;
+    const T = (pts) => pts.map(([x, y]) => [x + dx, y + dy]);
+    // дальнее крыло
+    if (wingPose === 0) wing(g, [dx + 40, dy + 32], [dx + 40, dy + 4], T([[26, 2], [28, 16], [34, 28], [40, 32]]).map((p) => [p[0] - 6, p[1]]), pal, true);
+    else wing(g, [dx + 40, dy + 32], [dx + 46, dy - 2], T([[30, -2], [31, 14], [37, 28], [42, 32]]).map((p) => [p[0] - 6, p[1]]), pal, true);
+    // хвост (сзади на скале, кончик шипом)
+    part(g, T([[26, 46], [18, 49], [10, 54], [6, 58], [4, 62], [9, 62], [13, 60], [19, 58], [27, 57]]), pal.body);
+    part(g, T([[4, 59], [0, 56], [-1, 63], [6, 63]]), { base: pal.horn, hi: '#ffffff', lo: pal.hornLo, edge: pal.body.edge });
+    // задняя лапа
+    part(g, T([[22, 44], [33, 42], [37, 52], [36, 60], [22, 60], [20, 53]]), pal.body);
+    part(g, T([[19, 58], [38, 58], [40, 62], [17, 62]]), pal.body);
+    claws(g, [[dx + 17, dy + 62], [dx + 21, dy + 62], [dx + 25, dy + 62]], pal);
+    // туловище и светлое брюхо
+    part(g, T([[25, 36], [34, 30], [46, 30], [55, 35], [57, 44], [53, 54], [43, 59], [30, 59], [23, 52], [21, 43]]), pal.body);
+    part(g, T([[47, 36], [54, 40], [53, 50], [46, 57], [41, 58], [45, 48]]), pal.belly);
+    [[44, 42], [45, 47], [43, 52]].forEach(([x, y]) => g.rect(dx + x, dy + y, 8, 1, pal.belly.lo));
+    // шея, плавно поднимается вперёд
+    part(g, T([[43, 36], [48, 27], [50, 18], [50, 11], [59, 9], [60, 18], [59, 28], [58, 38], [54, 46]]), pal.body);
+    part(g, T([[55, 22], [59, 20], [59, 30], [57, 38], [54, 40]]), pal.belly);
+    // передняя лапа
+    part(g, T([[45, 45], [54, 45], [56, 54], [58, 60], [47, 60], [45, 53]]), pal.body);
+    part(g, T([[45, 58], [60, 58], [62, 62], [44, 62]]), pal.body);
+    claws(g, [[dx + 46, dy + 62], [dx + 50, dy + 62], [dx + 54, dy + 62], [dx + 58, dy + 62]], pal);
+    // ближнее крыло (большое, поднято над спиной)
+    if (wingPose === 0) wing(g, [dx + 36, dy + 36], [dx + 24, dy + 6], T([[4, 10], [4, 26], [12, 38], [24, 44]]), pal, false);
+    else wing(g, [dx + 36, dy + 36], [dx + 20, dy - 2], T([[-4, 2], [-2, 22], [8, 38], [22, 46]]), pal, false);
+    // шипы на спине и шее
+    spikes(g, [[dx + 33, dy + 25], [dx + 40, dy + 25], [dx + 47, dy + 28], [dx + 47, dy + 18], [dx + 50, dy + 10], [dx + 28, dy + 32], [dx + 22, dy + 40]], pal);
+    head(g, dx + 48, dy + 3, pal, jaw);
+    return g.toCanvas();
+}
+
+  // ----- Дракон летит (смотрит вправо). phase 0 крылья вверх, 1 середина, 2 вниз
+  function drawFlying(lvl, phase = 0, jaw = 1) {
+    const pal = PALS[lvl] || PALS[1];
+    const g = makeGrid(104, 90);
+    const dx = 2;
+    const dy = 20;
+    const T = (pts) => pts.map(([x, y]) => [x + dx, y + dy]);
+    const wings = {
+      0: { Wr: [34, -14], tips: [[10, -18], [14, -4], [24, 6], [38, 8]], far: { Wr: [42, -12], tips: [[24, -16], [28, -2], [36, 6], [44, 8]] } },
+      1: { Wr: [28, 8], tips: [[2, 4], [4, 18], [16, 26], [34, 24]], far: { Wr: [36, 6], tips: [[18, 0], [20, 14], [30, 22], [42, 24]] } },
+      2: { Wr: [26, 38], tips: [[0, 52], [10, 64], [26, 62], [42, 44]], far: { Wr: [36, 36], tips: [[16, 52], [28, 56], [40, 50], [48, 36]] } },
+    }[phase];
+    const S = [dx + 46, dy + 18];
+    wing(g, [S[0] + 4, S[1] - 2], [dx + wings.far.Wr[0] + 6, dy + wings.far.Wr[1]], T(wings.far.tips).map((p) => [p[0] + 6, p[1]]), pal, true);
+    // хвост
+    part(g, T([[34, 24], [22, 26], [12, 30], [4, 28], [0, 22], [-1, 31], [6, 36], [18, 36], [30, 33]]), pal.body);
+    part(g, T([[2, 26], [-2, 20], [0, 31], [-1, 33], [6, 30]]), { base: pal.horn, hi: '#ffffff', lo: pal.hornLo, edge: pal.body.edge, noEdge: false });
+    // задняя лапа поджата
+    part(g, T([[36, 32], [44, 32], [46, 40], [42, 42], [36, 38]]), pal.body);
+    claws(g, [[dx + 39, dy + 41], [dx + 42, dy + 42], [dx + 45, dy + 41]], pal);
+    // туловище
+    part(g, T([[30, 22], [38, 16], [52, 16], [62, 20], [64, 28], [58, 34], [46, 36], [34, 34], [28, 28]]), pal.body);
+    part(g, T([[44, 30], [56, 29], [62, 26], [60, 33], [50, 36], [42, 35]]), pal.belly);
+    // шея вперёд и вверх
+    part(g, T([[56, 24], [60, 14], [66, 6], [74, 3], [78, 8], [72, 16], [66, 26], [60, 32]]), pal.body);
+    // передняя лапа вытянута вперёд
+    part(g, T([[52, 30], [60, 30], [68, 36], [66, 39], [56, 36]]), pal.body);
+    claws(g, [[dx + 67, dy + 38], [dx + 69, dy + 37], [dx + 70, dy + 35]], pal);
+    // ближнее крыло
+    wing(g, S, [dx + wings.Wr[0], dy + wings.Wr[1]], T(wings.tips), pal, false);
+    spikes(g, [[dx + 36, dy + 12], [dx + 43, dy + 12], [dx + 50, dy + 13], [dx + 58, dy + 14], [dx + 66, dy + 5], [dx + 18, dy + 21], [dx + 10, dy + 24]], pal);
+    head(g, dx + 72, dy - 7, pal, jaw);
+    return g.toCanvas();
+}
+
+  // ======================= ГОРА =======================
+  // cw x ch — размер в «пикселях» рисунка. Гора слева обрезана краем экрана, справа спускается к траве.
+  // Вершина: узкая площадка между двух каменных зубцов («трон»), на ней сидит дракон.
+  // Возвращает холст, точку площадки perch и трещины с лавой (для мерцания).
+  function drawMountain(cw, ch, seed = 7) {
+    const g = makeGrid(cw, ch);
+    const rnd = mulberry(seed);
+    const peakX = Math.round(cw * 0.42);
+    const hw = Math.max(8, Math.round(cw * 0.115)); // половина ширины площадки
+    const T0 = Math.round(ch * 0.05) + 12;         // высота площадки сверху (место под зубцы)
+    // дрожание: небольшие уступы на склонах
+    const jit = [];
+    let j = 0;
+    for (let x = 0; x < cw; x++) {
+      if (x % 5 === 0) j = Math.round((rnd() - 0.5) * 3);
+      jit.push(j);
+    }
+    const top = new Array(cw);
+    for (let x = 0; x < cw; x++) {
+      const d = x - peakX;
+      let f;
+      if (Math.abs(d) <= hw) f = 1;
+      else if (d < 0) {
+        const u = (-d - hw) / Math.max(1, peakX - hw);            // 0 у площадки, 1 у левого края
+        f = 1 - 0.74 * Math.pow(u, 0.85) - 0.05 * Math.floor(u * 6) / 6; // склон со ступенями
+      } else {
+        const v = (d - hw) / Math.max(1, cw - peakX - hw);         // 0 у площадки, 1 у правого края
+        f = 0.97 * Math.pow(1 - v, 1.05) - 0.08 * Math.floor(v * 7) / 7;
+        f += 0.17 * Math.exp(-Math.pow((v - 0.58) / 0.13, 2));     // второй пик справа
+      }
+      f = Math.max(0.04, Math.min(1, f));
+      const area = Math.abs(d) <= hw;
+      top[x] = Math.round(T0 + (ch - T0) * (1 - f) + (area ? 0 : jit[x]));
+    }
+    // зубцы-«рога» по краям площадки: левый выше, правый ниже
+    const spire = (cx, wBase, hgt) => {
+      for (let k = -wBase; k <= wBase; k++) {
+        const x = cx + k;
+        if (x < 0 || x >= cw) continue;
+        const t = Math.round(T0 - hgt * (1 - Math.abs(k) / (wBase + 0.5)) + (rnd() < 0.3 ? 1 : 0));
+        top[x] = Math.min(top[x], t);
+      }
+    };
+    spire(peakX - hw - 1, 5, 14);
+    spire(peakX - hw - 8, 4, 8);
+    spire(peakX + hw + 1, 4, 10);
+    spire(peakX + hw + 7, 3, 5);
+    // трещины с лавой: от площадки вниз
+    const cracks = [];
+    for (let k = 0; k < 2; k++) {
+      let x = Math.round(peakX + (k - 0.5) * hw * 1.3 + (rnd() - 0.5) * 3);
+      let y = top[Math.max(0, Math.min(cw - 1, x))] + 4;
+      const len = Math.round(ch * (0.16 + rnd() * 0.2));
+      for (let i = 0; i < len; i++) {
+        cracks.push([x, y]);
+        y += 1;
+        if (rnd() < 0.55) x += rnd() < 0.7 ? (x >= peakX ? 1 : -1) : (x >= peakX ? -1 : 1); // трещина идёт вдоль склона
+      }
+    }
+    const crackSet = new Set(cracks.map(([x, y]) => `${x},${y}`));
+    const near = (x, y) => {
+      for (let a = -2; a <= 2; a++) for (let b = -1; b <= 1; b++) if (crackSet.has(`${x + a},${y + b}`)) return true;
+      return false;
+    };
+    // палитра породы: от тёмной к светлой, холодный сине-фиолетовый камень
+    const pal = ['#2f3640', '#3e4652', '#535c69', '#6c7684', '#8a95a3', '#aab4c0', '#cdd5de'];
+    for (let x = 0; x < cw; x++) {
+      for (let y = top[x]; y < ch; y++) {
+        const depth = y - top[x];
+        const slope = top[Math.max(0, x - 2)] - top[Math.min(cw - 1, x + 2)]; // >0: поднимается вправо (левый склон, на свету)
+        let ti = 3;
+        if (slope > 3) ti = 4;
+        else if (slope > 0) ti = 3;
+        else if (slope < -3) ti = 1;
+        else ti = 2;
+        // каменные грани: наклонные полосы чередуют светлые и тёмные плоскости
+        const band = Math.floor((x * 0.9 + y * 0.55 + Math.sin(y / 9) * 3) / 10);
+        const face = [0, 1, -1][((band % 3) + 3) % 3];
+        ti += face;
+        // кромка сверху светлая
+        if (depth < 1) ti = 6;
+        else if (depth < 3) ti = Math.max(ti, 5);
+        // слои породы
+        if (depth > 10 && Math.floor((y + Math.sin(x / 6) * 2) / 7) % 3 === 0) ti -= 1;
+        const sp = rnd();
+        if (sp < 0.05) ti -= 1;
+        else if (sp > 0.96) ti += 1;
+        if (y > ch - 6) ti -= 1;
+        ti = Math.max(0, Math.min(6, ti));
+        let col = pal[ti];
+        if (near(x, y) && !crackSet.has(`${x},${y}`)) col = ti > 3 ? '#8f6a5f' : '#5a3d3a'; // тёплый отсвет лавы
+        g.set(x, y, col);
+      }
+    }
+    // тёмный контур по верху
+    for (let x = 0; x < cw; x++) {
+      g.set(x, top[x] - 1, '#150f26');
+      if (x > 0 && top[x] - top[x - 1] > 1) for (let y = top[x - 1]; y < top[x]; y++) g.set(x - 1, y, '#150f26');
+      if (x > 0 && top[x - 1] - top[x] > 1) for (let y = top[x]; y < top[x - 1]; y++) g.set(x, y, '#150f26');
+    }
+    // лава в трещинах
+    cracks.forEach(([x, y], i) => {
+      if (y >= ch - 3) return;
+      g.set(x, y, i % 4 === 0 ? '#f6c25a' : '#e0771f');
+      g.set(x + 1, y, '#b8380f');
+    });
+    // валуны на площадке и по краям, чтобы вершина смотрелась естественно
+    const py = top[peakX];
+    [[-hw + 2, 5], [hw - 6, 4], [hw - 2, 3]].forEach(([dx, s]) => {
+      const bx = peakX + dx;
+      g.rect(bx, py - s + 1, s + 3, s, '#6a5f8c');
+      g.rect(bx + 1, py - s, s + 1, 1, '#a398c6');
+      g.rect(bx, py - 1, s + 3, 1, '#2b2342');
+    });
+    // сосны на нижних склонах
+    const pine = (x, y) => {
+      g.rect(x, y - 3, 1, 3, '#4a2f18');
+      g.rect(x - 1, y - 5, 3, 2, '#1f6b3d');
+      g.rect(x - 2, y - 7, 5, 2, '#2a8a4a');
+      g.rect(x - 1, y - 9, 3, 2, '#2a8a4a');
+      g.rect(x, y - 11, 1, 2, '#46b36a');
+      g.rect(x - 2, y - 7, 1, 1, '#46b36a');
+    };
+    for (let i = 0; i < Math.round(cw / 12); i++) {
+      const x = Math.round(cw * (0.12 + rnd() * 0.84));
+      const y = Math.min(ch - 3, Math.max(top[x] + 8, Math.round(ch * (0.72 + rnd() * 0.2))));
+      if (y > top[x] + 6) pine(x, y);
+    }
+    // дымка у подножия: полупрозрачная голубоватая плёнка «сеткой»
+    for (let y = ch - 16; y < ch - 3; y++) {
+      for (let x = 0; x < cw; x++) {
+        if (g.get(x, y) && (x + y) % 2 === 0 && rnd() < (y - (ch - 16)) / 18) g.set(x, y, '#7f93b8');
+      }
+    }
+    // трава у подножия, кусты, камни
+    for (let x = 0; x < cw; x++) {
+      const gh = 3 + Math.round(rnd() * 2) + (x > cw * 0.78 ? Math.round((x - cw * 0.78) * 0.22) : 0);
+      for (let y = ch - gh; y < ch; y++) {
+        if (g.get(x, y) !== null || y >= top[x]) g.set(x, y, y === ch - gh ? '#8fd68a' : y < ch - 1 ? '#4cae4f' : '#3a8f45');
+      }
+    }
+    for (let i = 0; i < Math.round(cw / 14); i++) {
+      const x = Math.round(rnd() * (cw - 8)) + 2;
+      const y = ch - 4;
+      if (rnd() < 0.6) { g.rect(x, y - 4, 7, 4, '#3f9a45'); g.rect(x + 1, y - 5, 5, 2, '#58c05c'); g.set(x + 2, y - 3, '#e74c3c'); }
+      else { g.rect(x, y - 3, 6, 3, '#8a8f98'); g.rect(x + 1, y - 4, 4, 1, '#c9ced6'); }
+    }
+    // череп и кости на склоне
+    const sx = Math.round(cw * 0.8);
+    const sy = Math.max(top[Math.min(cw - 1, sx)] + 4, ch - 26);
+    g.rect(sx, sy, 6, 5, '#efe3c4'); g.rect(sx + 1, sy + 5, 4, 2, '#efe3c4');
+    g.rect(sx + 1, sy + 1, 1, 2, '#1b1530'); g.rect(sx + 4, sy + 1, 1, 2, '#1b1530'); g.set(sx + 3, sy + 3, '#1b1530');
+    g.rect(sx - 4, sy + 6, 5, 1, '#efe3c4'); g.rect(sx + 7, sy + 7, 4, 1, '#efe3c4');
+    const perch = { x: peakX, y: top[peakX] };
+    return { canvas: g.toCanvas(), perch, top, cracks: cracks.filter(([, y]) => y < ch - 3) };
+}
+
+  // ======================= ЗНАЧКИ МАГАЗИНА =======================
+  const GLYPH_Q = [
+    '.#####.',
+    '##...##',
+    '##...##',
+    '....##.',
+    '...##..',
+    '...##..',
+    '.......',
+    '...##..',
+    '...##..',
+  ];
+
+  // Значок «тайна»: тёмная гора и золотой знак вопроса
+  function iconMysteryMountain() {
+    const g = makeGrid(48, 48);
+    for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) g.set(x, y, y < 16 ? '#2a1f52' : y < 32 ? '#352867' : '#40307a');
+    const rnd = mulberry(5);
+    for (let i = 0; i < 14; i++) g.set(Math.floor(rnd() * 48), Math.floor(rnd() * 24), '#c9bcff');
+    for (let x = 0; x < 48; x++) {
+      const hgt = 22 - Math.abs(x - 26) * 0.55 + Math.sin(x / 3) * 1.2;
+      for (let y = Math.round(48 - hgt - 6); y < 48; y++) g.set(x, y, x < 26 ? '#1d1538' : '#150f2a');
+    }
+    GLYPH_Q.forEach((row, j) => {
+      for (let i = 0; i < 7; i++) if (row[i] === '#') {
+        g.rect(14 + i * 3 + 2, 6 + j * 3 + 2, 3, 3, '#3a2a00');
+        g.rect(14 + i * 3, 6 + j * 3, 3, 3, j < 3 ? '#fff3a0' : '#ffd23f');
+      }
+    });
+    return g.toCanvas();
+}
+
+  // Значок открытой горы: гора и дракон на вершине
+  function iconRevealed(lvl) {
+    const S = 64;
+    const cv = document.createElement('canvas');
+    cv.width = S;
+    cv.height = S;
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = '#9ad7ff';
+    c.fillRect(0, 0, S, S);
+    c.fillStyle = '#c9ecff';
+    c.fillRect(0, 36, S, 28);
+    const m = drawMountain(56, 28, 7);
+    const k = S / 56;
+    const my = S - Math.round(28 * k);
+    c.drawImage(m.canvas, 0, my, S, Math.round(28 * k));
+    const p = drawPerched(lvl, 0, 1);
+    const dk = 0.46;
+    const w = Math.round(p.width * dk);
+    const h = Math.round(p.height * dk);
+    c.drawImage(p, Math.round(m.perch.x * k - w * 0.5), my + Math.round(m.perch.y * k) - Math.round(h * 0.93), w, h);
+    return cv;
+}
+  // ======================= БАШНЯ ВРЕМЕНИ =======================
+  // Каменная часовая башня: циферблат, колокол под бирюзовой крышей. Стрелки и свечение рисует secrets.js.
+  const TOWER_W = 56;
+  const TOWER_H = 128;
+  const STONE = { base: '#b9b2a3', hi: '#dad4c6', lo: '#8a8374', edge: '#2e2a26' };
+  const STONE_D = { base: '#9a9384', hi: '#b9b2a3', lo: '#6f695c', edge: '#2e2a26' };
+  const ROOF = { base: '#2f9c93', hi: '#6fe0d2', lo: '#1d6b66', edge: '#0e2f33' };
+  const GOLD = { base: '#ffd23f', hi: '#fff3a0', lo: '#d9a21f', edge: '#5a3a00' };
+
+  function drawTower() {
+    const g = makeGrid(TOWER_W, TOWER_H);
+    // основание и ступени
+    part(g, [[2, 127], [54, 127], [52, 112], [4, 112]], STONE_D);
+    part(g, [[8, 113], [48, 113], [46, 100], [10, 100]], STONE);
+    // ствол
+    part(g, [[12, 101], [44, 101], [42, 66], [14, 66]], STONE);
+    // кирпичная кладка
+    for (let y = 70; y < 112; y += 5) {
+      for (let x = 0; x < TOWER_W; x++) {
+        const c = g.get(x, y);
+        if (c === STONE.base || c === STONE.hi || c === STONE_D.base) g.set(x, y, STONE.lo);
+      }
+      for (let x = (y / 5) % 2 ? 18 : 24; x < 44; x += 12) {
+        const c = g.get(x, y + 2);
+        if (c === STONE.base || c === STONE.hi) g.rect(x, y + 1, 1, 4, STONE.lo);
+      }
+    }
+    // дверь-арка с золотым светом
+    part(g, [[22, 127], [34, 127], [34, 116], [31, 112], [25, 112], [22, 116]], { base: '#3a2414', hi: '#5a3a22', lo: '#24150a', edge: '#150b04' });
+    g.rect(27, 118, 2, 9, '#ffd23f');
+    // окна-бойницы
+    [[26, 78], [26, 92]].forEach(([x, y]) => {
+      part(g, [[x, y + 8], [x + 4, y + 8], [x + 4, y + 2], [x + 2, y], [x, y + 2]], { base: '#1b2a4a', edge: '#2e2a26' });
+      g.rect(x + 1, y + 3, 2, 4, '#7ffcff');
+    });
+    // карниз под часами
+    part(g, [[6, 68], [50, 68], [50, 62], [6, 62]], STONE_D);
+    g.rect(8, 63, 40, 1, STONE.hi);
+    // часовой ярус
+    part(g, [[8, 63], [48, 63], [48, 24], [8, 24]], STONE);
+    for (let y = 28; y < 62; y += 6) {
+      for (let x = 9; x < 47; x++) {
+        const c = g.get(x, y);
+        if (c === STONE.base || c === STONE.hi) g.set(x, y, STONE.lo);
+      }
+    }
+    // золотая рамка и циферблат
+    const cx = 28, cy = 44;
+    for (let y = 0; y < TOWER_H; y++) for (let x = 0; x < TOWER_W; x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (d < 17) g.set(x, y, d > 15.4 ? '#5a3a00' : d > 13 ? (x + y) % 5 ? GOLD.base : GOLD.hi : d > 12 ? '#5a3a00' : '#fff6dc');
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const big = i % 3 === 0;
+      for (let k = big ? 8.5 : 9.7; k <= 11.2; k += 0.5) g.set(cx + Math.cos(a) * k, cy + Math.sin(a) * k, '#3a2414');
+      if (big) g.set(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8, '#3a2414');
+    }
+    // звёзды на углах часового яруса
+    [[11, 27], [45, 27], [11, 60], [45, 60]].forEach(([x, y]) => { g.rect(x - 1, y, 3, 1, GOLD.base); g.rect(x, y - 1, 1, 3, GOLD.base); });
+    // колокольня: столбы, арки, колокол
+    part(g, [[10, 25], [46, 25], [46, 16], [10, 16]], STONE_D);
+    g.rect(14, 17, 28, 8, '#1b2a4a');
+    [18, 27, 36].forEach((x) => g.rect(x, 17, 2, 8, STONE.base));
+    part(g, [[23, 18], [33, 18], [34, 25], [22, 25]], GOLD);
+    g.rect(27, 25, 2, 2, '#5a3a00');
+    // крыша-шпиль
+    part(g, [[6, 17], [50, 17], [40, 11], [31, 3], [25, 3], [16, 11]], ROOF);
+    part(g, [[16, 12], [40, 12], [32, 4], [24, 4]], { base: ROOF.hi, hi: '#c9fff4', lo: ROOF.base, edge: ROOF.lo });
+    // шпиль с золотым навершием
+    g.rect(27, 0, 2, 6, GOLD.base);
+    g.rect(26, 1, 4, 2, GOLD.hi);
+    g.set(27, 0, '#fff3a0');
+    // шестерёнки по бокам
+    const gear = (x, y, r) => {
+      for (let a = 0; a < 8; a++) g.rect(x + Math.round(Math.cos(a * 0.785) * (r + 1)) - 1, y + Math.round(Math.sin(a * 0.785) * (r + 1)) - 1, 2, 2, GOLD.lo);
+      for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r && i * i + j * j > 1) g.set(x + i, y + j, GOLD.base);
+    };
+    gear(4, 90, 3);
+    gear(51, 80, 4);
+    gear(52, 104, 2);
+    return { canvas: g.toCanvas(), clock: { x: cx, y: cy, r: 12 }, w: TOWER_W, h: TOWER_H };
+}
+
+  // ======================= ЗВЁЗДНЫЕ ВРАТА =======================
+  const GATE_W = 80;
+  const GATE_H = 88;
+  function drawGate() {
+    const g = makeGrid(GATE_W, GATE_H);
+    const cx = 40, cy = 40;
+    const col = ['#2a2f52', '#3d4472', '#58629a', '#7f8cc4', '#a9b6e8'];
+    // каменное кольцо: свет сверху слева, швы между блоками
+    for (let y = 0; y < GATE_H; y++) for (let x = 0; x < GATE_W; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > 37 || d < 24) continue;
+      const a = Math.atan2(dy, dx);
+      let ti = 2 + Math.round(-(Math.cos(a) + Math.sin(a)) * 1.3);
+      if (d > 35.4 || d < 25.4) ti -= 1;
+      const seg = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 16);
+      const segEdge = Math.abs((((a + Math.PI) / (Math.PI * 2)) * 16) % 1 - 0.5) > 0.46;
+      if (segEdge) ti = 0;
+      if ((seg % 2) === 0 && !segEdge) ti += 0;
+      ti += (seg % 3 === 0 ? 1 : 0);
+      g.set(x, y, col[Math.max(0, Math.min(4, ti))]);
+    }
+    // контур
+    for (let y = 0; y < GATE_H; y++) for (let x = 0; x < GATE_W; x++) {
+      const c = g.get(x, y);
+      if (c && (!g.get(x - 1, y) || !g.get(x + 1, y) || !g.get(x, y - 1) || !g.get(x, y + 1))) g.set(x, y, '#12142b');
+    }
+    // пьедестал
+    part(g, [[10, 87], [70, 87], [66, 76], [14, 76]], { base: '#4a5080', hi: '#7f8cc4', lo: '#2f3560', edge: '#12142b' });
+    part(g, [[22, 78], [58, 78], [56, 70], [24, 70]], { base: '#58629a', hi: '#a9b6e8', lo: '#3d4472', edge: '#12142b' });
+    // боковые кристаллы
+    const crystal = (x, y, h) => {
+      part(g, [[x, y], [x + 3, y - h], [x + 6, y]], { base: '#4fd0ff', hi: '#d6fbff', lo: '#1a7fc0', edge: '#0b2f5a' });
+    };
+    crystal(8, 78, 10); crystal(66, 78, 12); crystal(1, 82, 6); crystal(73, 83, 7);
+    // навершие: большой кристалл сверху
+    part(g, [[36, 6], [40, -1 + 1], [44, 6], [40, 12]], { base: '#7ffcff', hi: '#ffffff', lo: '#2aa6d8', edge: '#0b2f5a' });
+    // руны (позиции для свечения)
+    const runes = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2 + Math.PI / 12;
+      const rx = Math.round(cx + Math.cos(a) * 30.5), ry = Math.round(cy + Math.sin(a) * 30.5);
+      g.rect(rx - 1, ry - 1, 3, 3, '#12142b');
+      g.set(rx, ry, '#7ffcff');
+      runes.push([rx, ry]);
+    }
+    return { canvas: g.toCanvas(), vortex: { x: cx, y: cy, r: 23 }, runes, w: GATE_W, h: GATE_H, base: { x: 40, y: 87 } };
+}
+
+  // ======================= КОСМИЧЕСКИЙ КИТ =======================
+  const WHALE_W = 124;
+  const WHALE_H = 76;
+  const WB = { base: '#2f3fa8', hi: '#5b78ec', lo: '#1c2672', edge: '#0a0d3a' };
+  const WBELLY = { base: '#a8dcff', hi: '#e6f6ff', lo: '#6fb4ee', edge: '#0a0d3a' };
+  // phase: 0 хвост вверх, 1 прямо, 2 вниз. Кит смотрит вправо.
+  function drawWhale(phase = 1, mouth = 0) {
+    const g = makeGrid(WHALE_W, WHALE_H);
+    const fy = [14, 34, 56][phase];
+    const sy = [24, 32, 42][phase];
+    // хвостовой плавник (две лопасти)
+    const fl = (dy) => [[20, fy], [8, fy - 11 + dy], [0, fy - 10 + dy], [4, fy - 2], [2, fy + 8 - dy], [12, fy + 10 - dy], [22, fy + 3]];
+    part(g, fl(0), { base: '#4a5fe0', hi: '#8fa8ff', lo: '#27338f', edge: WB.edge });
+    // хвостовой стебель
+    part(g, [[16, fy + 2], [28, sy - 4], [44, 22], [44, 46], [30, sy + 8]], WB);
+    // тело
+    part(g, [[112, 40], [108, 24], [96, 12], [74, 7], [50, 9], [32, 18], [26, sy - 2], [28, sy + 8], [42, 52], [66, 60], [90, 58], [106, 52]], WB);
+    // брюхо с полосами
+    part(g, [[48, 48], [68, 55], [90, 54], [106, 48], [111, 41], [98, 43], [74, 45], [52, 42]], WBELLY);
+    for (let i = 0; i < 5; i++) g.rect(60 + i * 9, 49 + (i % 2), 6, 1, WBELLY.lo);
+    // пятна-звёзды на спине
+    const rnd = mulberry(11);
+    for (let i = 0; i < 26; i++) {
+      const x = 32 + Math.floor(rnd() * 72), y = 12 + Math.floor(rnd() * 24);
+      const c = g.get(x, y);
+      if (c && c !== WB.edge && c !== WBELLY.base) g.set(x, y, i % 3 ? '#fff3a0' : '#ffffff');
+    }
+    [[60, 20], [84, 18], [46, 30]].forEach(([x, y]) => { g.rect(x - 1, y, 3, 1, '#ffffff'); g.rect(x, y - 1, 1, 3, '#ffffff'); });
+    // плавник
+    part(g, [[70, 50], [82, 52], [78, 66], [68, 70], [66, 60]], { base: '#4a5fe0', hi: '#8fa8ff', lo: '#27338f', edge: WB.edge });
+    // глаз и улыбка
+    g.rect(94, 30, 5, 5, '#ffffff');
+    g.rect(96, 31, 3, 4, '#0a0d3a');
+    g.set(96, 31, '#ffffff');
+    const my = 42 + mouth;
+    for (let x = 84; x <= 108; x++) g.set(x, my + (x > 100 ? -Math.floor((x - 100) / 3) : 0), '#0a0d3a');
+    g.rect(86, my - 2, 2, 2, '#ff9bb0');
+    return g.toCanvas();
+}
+
+  // Пиксельная звезда 13x13 (двухцветная, золотая с белой серединой)
+  function drawStarSprite(big = false) {
+    const g = makeGrid(13, 13);
+    const pts = [[6, 0], [7, 4], [12, 5], [8, 8], [10, 12], [6, 9], [2, 12], [4, 8], [0, 5], [5, 4]];
+    part(g, pts, { base: '#ffd23f', hi: '#fff3a0', lo: '#e0a41c', edge: '#7a4a00' });
+    g.rect(5, 5, 3, 3, '#ffffff');
+    return g.toCanvas();
+}
+
+  // ======================= ЗНАЧКИ МАГАЗИНА =======================
+  // Значок «тайна»: kind 'mountain' (дракон), 'tower' (башня) или 'ring' (врата)
+  function iconMystery(kind = 'mountain') {
+    if (kind === 'mountain') return iconMysteryMountain();
+    const g = makeGrid(48, 48);
+    const top = kind === 'tower' ? ['#1d2b3a', '#223648', '#2a4258'] : ['#0b1038', '#141a54', '#1d2470'];
+    for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) g.set(x, y, y < 16 ? top[0] : y < 32 ? top[1] : top[2]);
+    const rnd = mulberry(kind === 'tower' ? 8 : 13);
+    for (let i = 0; i < 16; i++) g.set(Math.floor(rnd() * 48), Math.floor(rnd() * 30), '#c9e8ff');
+    const sil = '#0a0f1c';
+    if (kind === 'tower') {
+      g.rect(18, 22, 12, 26, sil); g.rect(16, 18, 16, 6, sil);
+      for (let i = 0; i < 8; i++) g.rect(24 - i, 10 + i, 1 + i * 2, 1, sil);
+      g.rect(23, 4, 2, 8, sil);
+    } else {
+      for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) { const d = Math.hypot(x - 24, y - 26); if (d < 19 && d > 12) g.set(x, y, sil); }
+      g.rect(8, 44, 32, 4, sil);
+    }
+    GLYPH_Q.forEach((row, j) => {
+      for (let i = 0; i < 7; i++) if (row[i] === '#') {
+        g.rect(14 + i * 3 + 2, 8 + j * 3 + 2, 3, 3, '#3a2a00');
+        g.rect(14 + i * 3, 8 + j * 3, 3, 3, j < 3 ? '#fff3a0' : '#ffd23f');
+      }
+    });
+    return g.toCanvas();
+}
+
+  function iconTower() {
+    const S = 64;
+    const cv = document.createElement('canvas');
+    cv.width = S; cv.height = S;
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = '#7fd6e8'; c.fillRect(0, 0, S, S);
+    c.fillStyle = '#6eb767'; c.fillRect(0, 54, S, 10);
+    const t = drawTower();
+    const k = 0.5;
+    c.drawImage(t.canvas, Math.round(S / 2 - TOWER_W * k / 2), S - Math.round(TOWER_H * k) - 2, Math.round(TOWER_W * k), Math.round(TOWER_H * k));
+    return cv;
+}
+
+  function iconGate() {
+    const S = 64;
+    const cv = document.createElement('canvas');
+    cv.width = S; cv.height = S;
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = '#141a54'; c.fillRect(0, 0, S, S);
+    const rnd = mulberry(3);
+    for (let i = 0; i < 18; i++) { c.fillStyle = '#c9e8ff'; c.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * 40), 1, 1); }
+    const gt = drawGate();
+    const k = 0.7;
+    c.drawImage(gt.canvas, Math.round(S / 2 - GATE_W * k / 2), S - Math.round(GATE_H * k), Math.round(GATE_W * k), Math.round(GATE_H * k));
+    // вихрь внутри
+    const vx = S / 2, vy = S - Math.round(GATE_H * k) + 40 * k;
+    const gr = c.createRadialGradient(vx, vy, 1, vx, vy, 23 * k);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.4, '#7ffcff'); gr.addColorStop(1, '#5a2bd0');
+    c.fillStyle = gr; c.beginPath(); c.arc(vx, vy, 23 * k, 0, Math.PI * 2); c.fill();
+    const w = drawWhale(1, 0);
+    c.drawImage(w, 20, 4, 40, 24);
+    return cv;
+}
+
+    // ---------- Логика ----------
+  const FLY_SECONDS = 12;     // сколько дракон летает над полем (всё это время его можно поймать)
+  const HOME_SECONDS = 2.2;   // после поимки улетает обратно на гору
+  const SHOW = { rumble: 0, riseFrom: 0.5, riseTo: 3.7, swoop: 4.2, land: 6.0, end: 10.8 };        // раскрытие дракона, секунды
+  const TSHOW = { riseFrom: 0.5, riseTo: 3.4, strike: 3.9, strikeGap: 0.3, warp: 8.0, banner: 7.7, end: 12.6 }; // башни
+  const GSHOW = { riseFrom: 0.6, riseTo: 3.6, open: 3.9, whale: 4.8, dive: 10.2, banner: 9.6, end: 14.6 };      // врат
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = (u) => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+
+  // ---------- Звуки новых зданий (из кирпичиков audio.js) ----------
+  const sfxOk = () => {
+    if (sound.muted || sound.paused) return false;
+    sound.ensureContext();
+    return !!sound.ctx;
+  };
+  const sfx = {
+    strike(i = 0) { // удар колокола
+      if (sfxOk()) sound.chime(i % 2 ? 233 : 196, 0.12, 0);
+    },
+    warp() { // «перемотка»: звук взлетает вверх
+      if (!sfxOk()) return;
+      sound.voice(220, 'sine', 1.0, 0.12, 0, 880);
+      sound.voice(330, 'sine', 0.9, 0.06, 0.1, 1320);
+    },
+    whale() { // песня кита: два низких «ууу» с подъёмом
+      if (!sfxOk() || !sound.gate('whale', 900)) return;
+      sound.voice(110, 'sine', 1.7, 0.12, 0, 196);
+      sound.voice(165, 'sine', 1.5, 0.06, 0.25, 262);
+      sound.voice(82, 'sine', 1.9, 0.08, 0.5, 130);
+    },
+    star(k = 0) { // поймана звезда: колокольчик, выше от звезды к звезде
+      if (!sfxOk()) return;
+      const notes = [659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+      sound.chime(notes[k % notes.length], 0.07, 0);
+      sound.coin(1800 + Math.random() * 600, 0.04, 0.04);
+    },
+    open() { // вихрь врат открывается
+      if (!sfxOk()) return;
+      [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => sound.chime(f, 0.06, i * 0.12));
+    },
+  };
+
+  // ---------- Размеры и место горы на экране ----------
+  // pd — размер «пикселя» рисунка в экранных пикселях (на телефоне 1, на большом экране 2-3)
+  const mountainStrip = (w) => clamp(w * 0.125, 84, 280); // ширина горы лёжа (небольшая, чтобы не затмевать ферму)
+  function geom(w, h, horizon, top, gy, tile) {
+    const pd = tile >= 130 ? 3 : tile >= 70 ? 2 : 1;
+    const land = w >= h;
+    const mwPx = land ? mountainStrip(w) : clamp(w * 0.24, 90, 130);
+    const cw = Math.round(mwPx / pd);
+    const baseY = land ? Math.round(horizon + (h - horizon) * 0.72) : Math.round(Math.min(horizon + (h - horizon) * 0.25, gy + 8));
+    let ch = Math.round(cw * 0.78);
+    ch = Math.max(24, Math.min(ch, Math.floor((baseY - top - 66 * pd) / pd)));
+    return { pd, land, cw, ch, x: -Math.round(0.08 * cw * pd), baseY, top, mw: cw * pd, mh: ch * pd };
+}
+
+  // Башня и врата. ПК и телефон лёжа: справа башня на заднем плане, под ней пруд, а врата стоят в пруду.
+  // Пруд всегда виден: он смещается влево от панели семян (ax1 — правая граница поля).
+  // Телефон стоя: все три здания в ряд над фермой (гора, башня, врата).
+  // Возвращает { tower, gate, pond }: x, y — левый верхний угол, s — масштаб, w, h — размер на экране, baseY — земля.
+  function geomRight(game, w, h, horizon, top, gy, tile, ax1) {
+    const land = w >= h;
+    const mk = (cx, baseY, s, W, H) => ({ x: Math.round(cx - (W * s) / 2), y: Math.round(baseY - H * s), s, w: Math.round(W * s), h: Math.round(H * s), baseY: Math.round(baseY), cx: Math.round(cx) });
+    if (land) {
+      const big = w >= 1000 && h >= 680; // на большом экране врата и кит крупнее
+      const S = game.sceneS || 1;
+      const prx = clamp(Math.ceil(w / S) * 0.07, 48, 120) * S; // радиус пруда на экране
+      const pry = Math.round(prx * 0.55);
+      const gs = big ? 2 : 0.85;
+      const pondX = Math.min(w * 0.88, ax1 - prx - 14);
+      const gBase0 = horizon + (h - horizon) * 0.5 + pry * 0.35;
+      const gY0 = gBase0 - GATE_H * gs;
+      const ts = big ? clamp(Math.floor(((gY0 - 8 - top) / TOWER_H) * 2) / 2, 1, 2) : 1;
+      const tBase = Math.max(top + TOWER_H * ts * 0.82, gY0 - 8) + 14; // башня чуть ниже, чем раньше
+      const gBase = Math.max(gY0, tBase + 6) + GATE_H * gs;
+      return {
+        tower: mk(ax1 - (TOWER_W * ts) / 2 - 4, tBase, ts, TOWER_W, TOWER_H),
+        gate: mk(pondX, gBase, gs, GATE_W, GATE_H),
+        pond: { x: pondX, y: gBase - pry * 0.35 },
+      };
+    }
+    // телефон стоя: в ряд над фермой
+    const baseY = Math.round(Math.min(horizon + (h - horizon) * 0.25, gy + 8));
+    const band = baseY - top - 4;
+    const s = clamp(band / TOWER_H, 0.55, 1);
+    return { tower: mk(w * 0.5, baseY, s, TOWER_W, TOWER_H), gate: mk(w * 0.83, baseY, Math.min(s * 1.05, 1), GATE_W, GATE_H), pond: null };
+}
+
+  const frameCache = {};
+  function frame(kind, lvl, a, b) {
+    const key = `${kind}${lvl}:${a}:${b}`;
+    if (!frameCache[key]) frameCache[key] = kind === 'p' ? drawPerched(lvl, a, b) : drawFlying(lvl, a, b);
+    return frameCache[key];
+}
+  const art = {};
+  const towerArt = () => art.tower || (art.tower = drawTower());
+  const gateArt = () => art.gate || (art.gate = drawGate());
+  const whaleFrame = (ph, m) => art[`w${ph}${m}`] || (art[`w${ph}${m}`] = drawWhale(ph, m));
+  const starSprite = () => art.star || (art.star = drawStarSprite());
+
+  // Язык пламени изо рта (квадратиками, мерцает)
+  function flame(ctx, x, y, dir, size, now, power = 1) {
+    const cols = ['#fff3a0', '#ffd23f', '#ff9a1f', '#e8431c', '#8a1f1f'];
+    for (let i = 0; i < 9; i++) {
+      const t = (now / 90 + i * 0.7) % 9;
+      const dist = (i + 0.5) * size * 1.5 * power;
+      const wob = Math.sin(now / 70 + i * 1.7) * size * (0.5 + i * 0.12);
+      const s = Math.round(size * (1.2 + i * 0.28));
+      ctx.fillStyle = cols[Math.min(cols.length - 1, Math.floor(i / 2))];
+      ctx.globalAlpha = Math.max(0.25, 1 - i * 0.09) * (t > 8 ? 0.7 : 1);
+      ctx.fillRect(Math.round(x + dir * dist - s / 2), Math.round(y + wob - s / 2), s, s);
+    }
+    ctx.globalAlpha = 1;
+}
+
+  // Квадратик «пиксель-арт» (центр x, y, размер s)
+  const dot = (ctx, x, y, s) => ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), Math.max(1, Math.round(s)), Math.max(1, Math.round(s)));
+
+    const P = PF.prototype;
+    const ST = SECRET_TOWER;
+    const SG = SECRET_GATE;
+
+    const anyShow = (g) => !!((g.dragon && g.dragon.show) || (g.sTower && g.sTower.show) || (g.sGate && g.sGate.show));
+
+    // ---------- Сила дракона по уровню ----------
+    const baseBpow = P.bpow;
+    P.bpow = function (id) {
+      if (id === 'dragon') return 1 + BUILDING_SETTINGS.levelPower * ((this.dragon ? this.dragon.lvl : 1) - 1);
+      return baseBpow.call(this, id);
+    };
+
+    // ---------- Сохранение: всё в одном поле dragon: { lvl, tower: 1, gate: 1 } ----------
+    P.dragonSave = function () {
+      if (!this.dragon) return null;
+      const s = { lvl: this.dragon.lvl };
+      if (this.sTower) s.tower = 1;
+      if (this.sGate) s.gate = 1;
+      return s;
+    };
+    P.restoreDragon = function (saved) {
+      if (saved && saved.dragon && Number.isInteger(saved.dragon.lvl)) {
+        this.dragon = { lvl: BUILDING_LEVEL_MAX, t: BUILDING_SETTINGS.dragonInterval - 12, fly: null, show: null };
+        if (saved.dragon.tower) this.sTower = { t: ST.interval - 12, ready: false, show: null, wave: null, flash: 0 };
+        if (saved.dragon.gate) this.sGate = { t: SG.interval - 12, ready: false, show: null, fly: null, stars: [], got: 0 };
+      }
+    };
+
+    // ---------- Место на экране: слева резервируем полосу под гору ----------
+    const baseResize = P.resize;
+    P.resize = function (snap) {
+      const wrap = this.canvas.parentElement;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      this._dragonLeft = this.dragon && w >= h ? Math.round(mountainStrip(w) * 0.8) : 0;
+      return baseResize.call(this, snap);
+    };
+
+    // Вызывается из resize(): запоминает место зданий и сообщает фону, где деревья рисовать нельзя
+    P.dragonBlock = function (w, h, horizon, top, gy, tile, ax1) {
+      const out = [];
+      if (this.dragon) {
+        const g = geom(w, h, horizon, top, gy, tile);
+        this._dg = g;
+        out.push({ x: g.x, y: g.baseY - g.mh - 70 * g.pd, w: g.mw, h: g.mh + 70 * g.pd });
+      } else {
+        this._dg = null;
+      }
+      this._st = null;
+      this._sgt = null;
+      this._pond = null;
+      if (this.sTower || this.sGate) {
+        const r = geomRight(this, w, h, horizon, top, gy, tile, ax1);
+        if (this.sTower) { this._st = r.tower; out.push({ x: r.tower.x, y: r.tower.y, w: r.tower.w, h: r.tower.h }); }
+        if (this.sGate) { this._sgt = r.gate; this._pond = r.pond; out.push({ x: r.gate.x, y: r.gate.y, w: r.gate.w, h: r.gate.h }); }
+      }
+      return out;
+    };
+
+    const mountainOf = (g) => {
+      const key = `${g.cw}x${g.ch}`;
+      if (!P._dm || P._dm.key !== key) P._dm = { key, m: drawMountain(g.cw, g.ch, 7) };
+      return P._dm.m;
+    };
+
+    // Где стоят ноги дракона на вершине (экранные координаты)
+    const perchPoint = (g, rise) => {
+      const m = mountainOf(g);
+      return { x: g.x + m.perch.x * g.pd, y: g.baseY - g.mh + m.perch.y * g.pd + (1 - rise) * (g.mh + 10) };
+    };
+
+    // ---------- Условия открытия ----------
+    P.secretUnlocked = function (n = 1) {
+      if (n === 1) return this.hasBuilding(SECRET_BUILDING.requires);
+      if (n === 2) return !!this.dragon;
+      return !!this.sTower;
+    };
+
+    const startShow = (g) => {
+      g._shopKey = '';
+      g.closeShop();
+      g.buzz(60);
+      g.updateUI();
+      g.resize(true);
+      g.saveGame();
+    };
+
+    // ---------- Покупка ----------
+    P.buyDragon = function () {
+      if (this.dragon || anyShow(this) || !this.secretUnlocked(1) || this.coins < SECRET_BUILDING.cost) {
+        sound.playClick();
+        return;
+      }
+      this.coins -= SECRET_BUILDING.cost;
+      this.dragon = { lvl: BUILDING_LEVEL_MAX, t: 0, fly: null, show: { t: 0, rumbled: false, landed: false } }; // сразу 3 уровень, улучшений нет
+      startShow(this);
+    };
+
+    P.buyTower = function () {
+      if (this.sTower || anyShow(this) || !this.secretUnlocked(2) || this.coins < ST.cost) {
+        sound.playClick();
+        return;
+      }
+      this.coins -= ST.cost;
+      this.sTower = { t: 0, ready: false, wave: null, flash: 0, show: { t: 0, rumbled: false, struck: 0, warped: false } };
+      startShow(this);
+    };
+
+    P.buyGate = function () {
+      if (this.sGate || anyShow(this) || !this.secretUnlocked(3) || this.coins < SG.cost) {
+        sound.playClick();
+        return;
+      }
+      this.coins -= SG.cost;
+      this.sGate = { t: 0, ready: false, fly: null, stars: [], got: 0, show: { t: 0, rumbled: false, opened: false, sang: false, dived: false } };
+      startShow(this);
+    };
+
+    P.upgradeDragon = function () {
+      const d = this.dragon;
+      if (!d || d.lvl >= BUILDING_LEVEL_MAX) return;
+      const cost = Math.round(SECRET_BUILDING.cost * BUILDING_LEVEL_COSTS[d.lvl - 1]);
+      if (this.coins < cost) {
+        sound.playClick();
+        return;
+      }
+      this.coins -= cost;
+      d.lvl += 1;
+      d.up = 1.6;
+      this._shopKey = '';
+      sound.playRoar();
+      sound.playUnlock();
+      this.buzz(40);
+      const g = this._dg;
+      if (g) {
+        const pp = perchPoint(g, 1);
+        this.addFloatingText(pp.x, pp.y - 60 * g.pd, `ДРАКОН: УР.${d.lvl}!`, '#ffd23f', 11);
+        for (let i = 0; i < 3; i++) this.spawnHarvestParticles(pp.x + (i - 1) * 24, pp.y - 40 * g.pd);
+      }
+      this.updateUI();
+      this.saveGame();
+    };
+
+    const baseBuy = P.buyUpgrade;
+    P.buyUpgrade = function (id) {
+      if (id === 'sx:buy') return this.buyDragon();
+      if (id === 'sx:buy2') return this.buyTower();
+      if (id === 'sx:buy3') return this.buyGate();
+      if (id === 'sx:up') return this.upgradeDragon();
+      return baseBuy.call(this, id);
+    };
+
+    // ---------- Магазин: карточки тайн (есть всегда, до покупки под знаком вопроса) ----------
+    const baseRenderShop = P.renderShop;
+    P.renderShop = function () {
+      baseRenderShop.call(this);
+      const modal = document.getElementById('shopModal');
+      if (modal.classList.contains('hidden') || (this._shopTab || 'plots') !== 'buildings') return;
+      const list = document.getElementById('upgradeList');
+      if (!list || list.querySelector('.secret-card')) return;
+      this.shopIcons = this.shopIcons || {};
+      const icon = (k, make) => {
+        if (!this.shopIcons[k]) this.shopIcons[k] = make().toDataURL();
+        return this.shopIcon(k);
+      };
+      const S = SECRET_BUILDING;
+      const mystery = (n, kind, def, id, owned) => {
+        if (owned) return null;
+        const open = this.secretUnlocked(n);
+        const can = open && !anyShow(this) && this.coins >= def.cost;
+        return this.secretCard(icon('sx:q' + n, () => iconMystery(kind)), def.hiddenName + ' ???', def.hiddenDesc,
+          open ? 'Тайна ждёт тебя' : n === 1 ? 'Откроется после последнего здания' : 'Откроется после предыдущей тайны',
+          id, can, !can, '💰' + this.fmtNum(def.cost), 'secret-card' + (open ? '' : ' locked'));
+      };
+      const built = (key, mk, def, info) => this.secretCard(icon(key, mk), def.name, def.desc, info, 'sx:none', false, true, 'ЕСТЬ', 'secret-card built tier3');
+
+      const power = String(+this.bpow('dragon').toFixed(2)).replace('.', ',');
+      const html =
+        (mystery(1, 'mountain', S, 'sx:buy', !!this.dragon) ||
+          built('sx:d' + this.dragon.lvl, () => iconRevealed(this.dragon.lvl), S, `Награда ×${power}`)) +
+        (mystery(2, 'tower', ST, 'sx:buy2', !!this.sTower) ||
+          built('sx:tower', iconTower, ST, `Раз в ${ST.interval} с`)) +
+        (mystery(3, 'ring', SG, 'sx:buy3', !!this.sGate) ||
+          built('sx:gate', iconGate, SG, `${SG.stars} звёзд за выход кита`));
+      list.insertAdjacentHTML('beforeend', '<div class="shop-title">СЕКРЕТЫ</div>' + html);
+    };
+
+    P.secretCard = function (icon, name, desc, info, id, can, off, label, extra) {
+      return `
+            <div class="up-card ${extra}">
+              <div class="up-icon">${icon}</div>
+              <div class="up-body">
+                <div class="up-name">${name}</div>
+                <div class="up-desc">${desc}</div>
+                <div class="up-lvl">${info}</div>
+              </div>
+              <button class="pixel-btn up-buy ${can ? 'can' : ''}" data-up="${id}" ${off ? 'disabled' : ''}>${label}</button>
+            </div>`;
+    };
+
+    // ---------- Тапы ----------
+    const baseSetupInputs = P.setupInputs;
+    P.setupInputs = function () {
+      const cv = this.canvas;
+      // наш обработчик первым: если попали в секрет, остальные тапы не срабатывают
+      cv.addEventListener('pointerdown', (e) => {
+        if (this.placing || this.upgrading || this.moving) return;
+        if (!this.dragon && !this.sTower && !this.sGate) return;
+        const r = cv.getBoundingClientRect();
+        if (this.secretTap(e.clientX - r.left, e.clientY - r.top)) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      });
+      baseSetupInputs.call(this);
+    };
+
+    // Надпись у здания у самого края экрана не обрезается
+    P.secText = function (x, y, text, color, size) {
+      this.addFloatingText(clamp(x, 110, this.cw - 110), y, text, color, size);
+    };
+
+    P.onFarmAt = function (mx, my) {
+      return this.plots.some((p) => {
+        const { px, py } = this.plotPos(p);
+        return mx >= px && mx <= px + this.tile && my >= py && my <= py + this.tile;
+      });
+    };
+
+    P.secretTap = function (mx, my) {
+      if (this.sGate && this.gateTap(mx, my)) return true;
+      if (this.sTower && this.towerTap(mx, my)) return true;
+      if (this.dragon && this.dragonTap(mx, my)) return true;
+      return false;
+    };
+
+    P.dragonTap = function (mx, my) {
+      const d = this.dragon;
+      const g = this._dg;
+      if (!d || !g) return false;
+      const f = d.fly;
+      if (f && !f.caught && !d.show) {
+        const rad = Math.max(54, 50 * g.pd) * Math.max(1, this.uiScale || 1);
+        if (Math.hypot(mx - f.x, my - f.y) < rad) {
+          this.catchDragon();
+          return true;
+        }
+      }
+      // Дракон на горе: можно «подразнить», он зарычит (награды нет; только если рядом с горой нет фермы)
+      if (!f && !d.show && g.land) {
+        const pp = perchPoint(g, 1);
+        if (Math.abs(mx - pp.x) < 44 * g.pd && my > pp.y - 72 * g.pd && my < pp.y + 4) {
+          if (!d.pokeAt || Date.now() - d.pokeAt > 2500) {
+            d.pokeAt = Date.now();
+            sound.playRoar();
+            this.buzz(20);
+          }
+          return true;
+        }
+      }
+      return false;
+    };
+
+    P.catchDragon = function () {
+      const d = this.dragon;
+      const f = d.fly;
+      const S = BUILDING_SETTINGS;
+      const p = this.bpow('dragon');
+      const coins = Math.round(Math.max(3 * this.priceOf(CROPS.wheat), this.incomePerSec() * S.dragonSeconds) * p);
+      const xp = Math.round(this.xpPerHarvest() * S.dragonHarvests * p);
+      const before = this.level;
+      this.coins += coins;
+      this.stats.earned += coins;
+      this.xp += xp;
+      sound.playRoar();
+      sound.playUnlock();
+      this.buzz(40);
+      this.addFloatingText(f.x, f.y, `ДРАКОН! +💰${this.fmtNum(coins)}`, '#ffd23f', 11);
+      this.addFloatingText(f.x, f.y + 22, `+${this.fmtNum(xp)} ОПЫТА`, '#9fe6ff', 10);
+      for (let i = 0; i < 3; i++) this.spawnHarvestParticles(f.x + (i - 1) * 20, f.y);
+      this.flyItem(f.x, f.y, '💰', 'coinsVal', 6);
+      f.caught = true;
+      f.home = { t: 0, x0: f.x, y0: f.y };
+      this.checkLevelUp(before);
+      this.updateUI();
+    };
+
+    // ---------- Башня времени: тап и перемотка ----------
+    P.towerTap = function (mx, my) {
+      const t = this.sTower;
+      const g = this._st;
+      if (!t || !g || t.show) return false;
+      if (mx < g.x || mx > g.x + g.w || my < g.y || my > g.y + g.h || this.onFarmAt(mx, my)) return false;
+      if (!t.ready) {
+        if (!t.hintAt || Date.now() - t.hintAt > 1500) {
+          t.hintAt = Date.now();
+          const left = Math.max(1, Math.ceil(ST.interval - t.t));
+          this.secText(g.cx, g.y + 10, `ЕЩЁ ${left} С`, '#9fe6ff', 9);
+          sound.playClick();
+        }
+        return true;
+      }
+      const n = this.towerWarp();
+      if (n === 0) {
+        if (!t.hintAt || Date.now() - t.hintAt > 1500) {
+          t.hintAt = Date.now();
+          this.secText(g.cx, g.y + 10, 'НЕЧЕГО УСКОРЯТЬ', '#ffffff', 9);
+          sound.playClick();
+        }
+        return true;
+      }
+      t.ready = false;
+      t.t = 0;
+      t.wave = { t: 0 };
+      t.flash = 1;
+      sfx.warp();
+      this.buzz(40);
+      this.secText(g.cx, g.y + 6, 'ВРЕМЯ ВПЕРЁД!', '#7ffcff', 11);
+      this.secText(g.cx, g.y + 28, `СОЗРЕЛО: ${n}`, '#ffd23f', 10);
+      return true;
+    };
+
+    // Все растущие посевы созревают мгновенно; возвращает, сколько грядок ускорено
+    P.towerWarp = function () {
+      const now = Date.now();
+      let n = 0;
+      this.plots.forEach((p) => {
+        if (p.state !== 'growing') return;
+        p.state = 'ripe';
+        p.ripeAt = now;
+        n++;
+        const { px, py } = this.plotPos(p);
+        this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
+      });
+      return n;
+    };
+
+    // ---------- Звёздные врата: тап по звёздам и киту ----------
+    const starValue = (game) => ({
+      coins: Math.max(2 * game.priceOf(game.bestCrop()), Math.round(game.incomePerSec() * SG.starSeconds)),
+      xp: Math.round(game.xpPerHarvest() * SG.starHarvests),
+    });
+
+    P.gateTap = function (mx, my) {
+      const gt = this.sGate;
+      const g = this._sgt;
+      if (!gt || !g || gt.show) return false;
+      const us = Math.max(1, this.uiScale || 1);
+      // звёзды: тот, кто ближе к пальцу
+      let best = null;
+      let bd = 1e9;
+      gt.stars.forEach((s) => {
+        if (s.got) return;
+        const d = Math.hypot(mx - s.x, my - s.y);
+        if (d < Math.max(34, 20 * g.s) * us && d < bd) { best = s; bd = d; }
+      });
+      if (best) {
+        this.catchStar(best);
+        return true;
+      }
+      // сам кит: тап по нему роняет ещё три звезды (один раз за выход)
+      const f = gt.fly;
+      if (f && !f.tapped) {
+        const ws = whaleScale(g);
+        if (Math.abs(mx - f.x) < WHALE_W * 0.5 * ws && Math.abs(my - f.y) < WHALE_H * 0.5 * ws) {
+          f.tapped = true;
+          sfx.whale();
+          this.buzz(30);
+          this.addFloatingText(f.x, f.y - 20, 'КИТ ПОЁТ!', '#9fe6ff', 10);
+          for (let i = 0; i < 3 && gt.stars.length < SG.stars + 6; i++) dropStar(gt, f.x + (i - 1) * 30 * ws * 0.5, f.y + 10, i);
+          return true;
+        }
+      }
+      // враты: просто «живые», тап запускает лёгкий звон
+      if (mx >= g.x && mx <= g.x + g.w && my >= g.y && my <= g.y + g.h && !this.onFarmAt(mx, my)) {
+        if (!gt.hintAt || Date.now() - gt.hintAt > 1500) {
+          gt.hintAt = Date.now();
+          sfx.star(2);
+          if (!gt.fly) this.secText(g.cx, g.y + 10, gt.ready ? '...' : `КИТ ЧЕРЕЗ ${Math.max(1, Math.ceil(SG.interval - gt.t))} С`, '#9fe6ff', 9);
+        }
+        return true;
+      }
+      return false;
+    };
+
+    const whaleScale = (g) => Math.max(0.55, g.s * (g.s >= 1 ? 1 : 1.2)) * (g.s >= 1 ? 1 : 1);
+
+    const dropStar = (gt, x, y, k = 0) => {
+      gt.stars.push({ x, y, vy: 10 + Math.random() * 14, age: 0, life: SG.starLife, rnd: Math.random() * 6, got: false, k });
+    };
+
+    P.catchStar = function (s) {
+      const gt = this.sGate;
+      const v = starValue(this);
+      const before = this.level;
+      this.coins += v.coins;
+      this.stats.earned += v.coins;
+      this.xp += v.xp;
+      s.got = true;
+      s.pop = 0;
+      gt.got = (gt.got || 0) + 1;
+      sfx.star(gt.got);
+      this.buzz(15);
+      this.addFloatingText(s.x, s.y - 6, `+💰${this.fmtNum(v.coins)}`, '#ffd23f', 9);
+      this.spawnHarvestParticles(s.x, s.y);
+      this.flyItem(s.x, s.y, '💰', 'coinsVal', 2);
+      this.checkLevelUp(before);
+      this.updateUI();
+    };
+
+    // ---------- Время: полёты и показы раскрытия ----------
+    const baseUpdateBuildings = P.updateBuildings;
+    P.updateBuildings = function (dt) {
+      baseUpdateBuildings.call(this, dt);
+      const step = Math.min(dt, 1);
+      this.updateDragon(step);
+      this.updateTower(step);
+      this.updateGate(step);
+    };
+
+    P.updateDragon = function (step) {
+      const d = this.dragon;
+      const g = this._dg;
+      if (!d || !g) return;
+      if (d.up > 0) d.up -= step;
+      const sx = perchPoint(g, 1);
+      const flyY = sx.y - 30 * g.pd;
+
+      // Показ при покупке: гул, гора растёт, дракон прилетает и садится, рёв и салют
+      if (d.show) {
+        const s = d.show;
+        s.t += step;
+        if (!s.rumbled) {
+          s.rumbled = true;
+          sound.playRumble();
+        }
+        shake(this, s.t < SHOW.riseTo + 0.3 ? 4 * (1 - s.t / (SHOW.riseTo + 0.6)) : 0);
+        if (s.t >= SHOW.swoop && s.t < SHOW.land) {
+          const u = (s.t - SHOW.swoop) / (SHOW.land - SHOW.swoop);
+          const e = ease(u);
+          s.x = -120 + (sx.x + 120) * e;
+          s.y = g.top + 30 + (flyY - g.top - 30) * (u * u) - Math.sin(u * Math.PI) * 40 + Math.sin(s.t * 6) * 5;
+        }
+        if (s.t >= SHOW.land && !s.landed) {
+          s.landed = true;
+          sound.playRoar();
+          sound.playUnlock();
+          this.startFireworks(5, 0.22);
+          this.buzz(80);
+        }
+        if (s.t >= SHOW.end) {
+          d.show = null;
+          d.t = BUILDING_SETTINGS.dragonInterval - 15;
+          shake(this, 0);
+        }
+        return;
+      }
+
+      if (!d.fly) {
+        d.t += step;
+        if (d.t >= BUILDING_SETTINGS.dragonInterval) {
+          d.t = 0;
+          d.fly = { t: 0, caught: false, home: null, x: sx.x, y: flyY, dir: 1, rnd: Math.random() * 6 };
+          sound.playGrowl(); // небольшое рычание при взлёте
+        }
+        return;
+      }
+
+      const f = d.fly;
+      if (f.caught) {
+        f.home.t += step;
+        const u = clamp(f.home.t / HOME_SECONDS, 0, 1);
+        const e = ease(u);
+        f.dir = sx.x >= f.x ? 1 : -1;
+        f.x = f.home.x0 + (sx.x - f.home.x0) * e;
+        f.y = f.home.y0 + (flyY - f.home.y0) * e - Math.sin(u * Math.PI) * 24;
+        if (u >= 1) d.fly = null;
+        return;
+      }
+      f.t += step;
+      const u = f.t / FLY_SECONDS;
+      if (u >= 1) {
+        d.fly = null;
+        return;
+      }
+      const W = this.cw;
+      let far = Math.min(W - 70, W * 0.86);
+      if (this.sideLayout()) {
+        // телефон лёжа: справа панель семян, дракон над ней не летает
+        const sb = document.getElementById('seedBar').getBoundingClientRect();
+        far = Math.min(far, sb.left - this.canvas.getBoundingClientRect().left - 50 * g.pd);
+      }
+      const yMid = g.top + (flyY - g.top) * 0.45;
+      const out = Math.sin(Math.PI * u);
+      const wave = Math.sin(u * Math.PI * 4 + f.rnd) * (flyY - g.top) * 0.12;
+      const px = f.x;
+      f.x = sx.x + (far - sx.x) * out;
+      f.y = Math.max(g.top + 46 * g.pd, flyY + (yMid - flyY) * out + wave * out); // не залетает под верхнюю панель
+      f.dir = f.x >= px ? 1 : -1;
+    };
+
+    // Лёгкая тряска экрана (0 = снять)
+    function shake(game, amp) {
+      game.canvas.style.transform = amp > 0.2 ? `translate(${Math.round((Math.random() - 0.5) * 2 * amp)}px, ${Math.round((Math.random() - 0.5) * 2 * amp)}px)` : '';
+    }
+
+    P.updateTower = function (step) {
+      const t = this.sTower;
+      const g = this._st;
+      if (!t || !g) return;
+      if (t.flash > 0) t.flash = Math.max(0, t.flash - step * 1.4);
+      if (t.wave) {
+        t.wave.t += step;
+        if (t.wave.t > 1.6) t.wave = null;
+      }
+      if (t.show) {
+        const s = t.show;
+        s.t += step;
+        if (!s.rumbled) {
+          s.rumbled = true;
+          sound.playRumble();
+        }
+        shake(this, s.t < TSHOW.riseTo + 0.3 ? 4 * (1 - s.t / (TSHOW.riseTo + 0.6)) : 0);
+        // удары колокола: тринадцать раз
+        if (s.t >= TSHOW.strike) {
+          const n = Math.min(13, Math.floor((s.t - TSHOW.strike) / TSHOW.strikeGap) + 1);
+          while (s.struck < n) {
+            sfx.strike(s.struck);
+            s.struck++;
+            this.buzz(12);
+          }
+        }
+        if (s.t >= TSHOW.warp && !s.warped) {
+          s.warped = true;
+          const n = this.towerWarp();
+          t.wave = { t: 0 };
+          t.flash = 1;
+          sfx.warp();
+          sound.playUnlock();
+          this.startFireworks(4, 0.2);
+          this.buzz(80);
+          if (n > 0) this.secText(g.cx, g.y + 20, `СОЗРЕЛО: ${n}`, '#ffd23f', 11);
+        }
+        if (s.t >= TSHOW.end) {
+          t.show = null;
+          t.t = ST.interval - 15;
+          shake(this, 0);
+        }
+        return;
+      }
+      if (!t.ready) {
+        t.t += step;
+        if (t.t >= ST.interval) {
+          t.ready = true;
+          sfx.strike(0);
+        }
+      }
+    };
+
+    // Путь кита: из врат над полем и обратно. u от 0 до 1, возвращает { x, y, dir }
+    const whalePath = (game, u) => {
+      const g = game._sgt;
+      const vx = g.x + g.s * 40;
+      const vy = g.y + g.s * 40;
+      let far = Math.max(90, vx - Math.min(game.cw * 0.78, game.cw - 120));
+      const yHigh = (game._dg ? game._dg.top : 60) + 56 * Math.max(1, g.s);
+      const out = Math.sin(Math.PI * u);
+      const wave = Math.sin(u * Math.PI * 4) * 30 * Math.max(1, g.s) * out;
+      return {
+        x: vx + (far - vx) * out,
+        y: Math.max(yHigh, vy + (yHigh - vy) * Math.min(1, out * 1.15)) + wave,
+        dir: u < 0.5 ? -1 : 1,
+        vx, vy,
+      };
+    };
+
+    P.updateGate = function (step) {
+      const gt = this.sGate;
+      const g = this._sgt;
+      if (!gt || !g) return;
+      gt.stars.forEach((s) => {
+        s.age += step;
+        if (s.got) s.pop = (s.pop || 0) + step;
+        else if (s.age < 1.6) s.y += s.vy * step;
+      });
+      gt.stars = gt.stars.filter((s) => (s.got ? s.pop < 0.5 : s.age < s.life));
+
+      if (gt.show) {
+        const s = gt.show;
+        s.t += step;
+        if (!s.rumbled) {
+          s.rumbled = true;
+          sound.playRumble();
+        }
+        shake(this, s.t < GSHOW.riseTo + 0.3 ? 4 * (1 - s.t / (GSHOW.riseTo + 0.6)) : 0);
+        if (s.t >= GSHOW.open && !s.opened) {
+          s.opened = true;
+          sfx.open();
+          this.buzz(50);
+        }
+        if (s.t >= GSHOW.whale && s.t < GSHOW.dive) {
+          if (!s.sang) { s.sang = true; sfx.whale(); }
+          const u = (s.t - GSHOW.whale) / (GSHOW.dive - GSHOW.whale);
+          const p = whalePath(this, u);
+          s.wx = p.x; s.wy = p.y; s.wdir = p.dir;
+          s.trail = s.trail || [];
+          s.trail.push({ x: p.x - p.dir * 20, y: p.y + 8, a: 1, r: Math.random() * 6 });
+        }
+        if (s.t >= GSHOW.dive && !s.dived) {
+          s.dived = true;
+          sound.playUnlock();
+          this.startFireworks(5, 0.24);
+          this.buzz(80);
+        }
+        if (s.trail) s.trail.forEach((q) => { q.a -= step * 0.7; q.y += step * 10; });
+        if (s.trail) s.trail = s.trail.filter((q) => q.a > 0);
+        if (s.t >= GSHOW.end) {
+          gt.show = null;
+          gt.t = SG.interval - 15;
+          shake(this, 0);
+        }
+        return;
+      }
+
+      if (!gt.fly) {
+        if (!gt.ready) {
+          gt.t += step;
+          if (gt.t >= SG.interval) gt.ready = true;
+        }
+        if (gt.ready) {
+          gt.ready = false;
+          gt.t = 0;
+          gt.fly = { t: 0, x: g.x + g.s * 40, y: g.y + g.s * 40, dir: -1, tapped: false, dropAt: 0.6, dropped: 0 };
+          sfx.whale();
+        }
+        return;
+      }
+      const f = gt.fly;
+      f.t += step;
+      const u = f.t / SG.flySeconds;
+      if (u >= 1) {
+        gt.fly = null;
+        return;
+      }
+      const p = whalePath(this, u);
+      f.x = p.x; f.y = p.y; f.dir = p.dir;
+      // по пути роняет звёзды
+      while (f.dropped < SG.stars && f.t >= f.dropAt && u < 0.86) {
+        dropStar(gt, f.x - f.dir * 14, f.y + 14 * whaleScale(g), f.dropped);
+        f.dropped++;
+        f.dropAt += (SG.flySeconds * 0.8) / SG.stars;
+      }
+    };
+
+    // ---------- Рисование ----------
+    const baseDrawBackground = P.drawBackground;
+    P.drawBackground = function () {
+      baseDrawBackground.call(this);
+      this.drawDragonBg();
+      this.drawTowerBg();
+      this.drawGateBg();
+    };
+
+    // Гора и сидящий дракон: фон, позади фермы
+    P.drawDragonBg = function () {
+      const d = this.dragon;
+      const g = this._dg;
+      if (!d || !g) return;
+      const ctx = this.ctx;
+      const now = Date.now();
+      const m = mountainOf(g);
+      const s = d.show;
+      const rise = s ? ease((s.t - SHOW.riseFrom) / (SHOW.riseTo - SHOW.riseFrom)) : 1;
+      if (rise <= 0) return;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      // гора растёт из земли: ниже линии основания ничего не рисуем
+      ctx.beginPath();
+      ctx.rect(0, 0, this.cw, g.baseY);
+      ctx.clip();
+      ctx.drawImage(m.canvas, g.x, g.baseY - g.mh + Math.round((1 - rise) * (g.mh + 10)), g.mw, g.mh);
+      ctx.restore();
+      // пыль и камни у основания, пока гора растёт
+      if (s && rise < 1) dust(ctx, g.x + g.mw * 0.1, g.mw * 0.8, g.baseY, g.pd, now);
+      // лава в трещинах мерцает
+      const pp = perchPoint(g, rise);
+      ctx.save();
+      const oy = g.baseY - g.mh + Math.round((1 - rise) * (g.mh + 10));
+      m.cracks.forEach(([cx, cy], i) => {
+        const a = 0.25 + 0.35 * Math.sin(now / 400 + i * 0.4);
+        if (a <= 0.1 || oy + cy * g.pd > g.baseY) return;
+        ctx.globalAlpha = a;
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillRect(g.x + cx * g.pd, oy + cy * g.pd, g.pd, g.pd);
+      });
+      ctx.restore();
+      // дракон на вершине (когда не летает и не прилетает)
+      if (d.fly || (s && !s.landed)) return;
+      const t = now / 1000;
+      const flapping = t % 10 < 1.5;
+      const roaring = t % 10 > 5 && t % 10 < 6.4;
+      const wing = flapping ? Math.floor(t * 3) % 2 : 0;
+      const jaw = roaring ? 3 : 1;
+      const spr = frame('p', d.lvl, wing, jaw);
+      const dx = Math.round(pp.x - 40 * g.pd);
+      const dy = Math.round(pp.y - 71 * g.pd);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(spr, dx, dy, spr.width * g.pd, spr.height * g.pd);
+      if (roaring) flame(ctx, dx + 82 * g.pd, dy + 26 * g.pd, 1, 2 * g.pd, now);
+      if (d.lvl >= 2) {
+        // искры вокруг: у 3 уровня их больше и они золотые
+        const n = d.lvl >= 3 ? 8 : 4;
+        for (let i = 0; i < n; i++) {
+          const a = now / 1300 + (i * Math.PI * 2) / n;
+          const tw = 0.5 + 0.5 * Math.sin(now / 200 + i * 2);
+          ctx.globalAlpha = 0.3 + 0.7 * tw;
+          ctx.fillStyle = d.lvl >= 3 ? '#fff3a0' : '#ffffff';
+          const sx = Math.round(dx + 44 * g.pd + Math.cos(a) * 46 * g.pd);
+          const sy = Math.round(dy + 36 * g.pd + Math.sin(a) * 34 * g.pd);
+          ctx.fillRect(sx - g.pd, sy, 3 * g.pd, g.pd);
+          ctx.fillRect(sx, sy - g.pd, g.pd, 3 * g.pd);
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    };
+
+    // Пыль у основания растущего здания
+    function dust(ctx, x0, wid, baseY, pd, now) {
+      ctx.save();
+      for (let i = 0; i < 14; i++) {
+        const t = (now / 500 + i * 0.37) % 1;
+        const x = x0 + wid * ((i * 0.618) % 1);
+        const y = baseY - 4 - t * 40 * pd;
+        const sz = Math.round((4 + (i % 3) * 3) * pd * (1 - t * 0.4));
+        ctx.globalAlpha = (1 - t) * 0.7;
+        ctx.fillStyle = i % 2 ? '#d9cdb0' : '#b8ab8a';
+        ctx.fillRect(Math.round(x), Math.round(y), sz, sz);
+      }
+      ctx.restore();
+    }
+
+    // Башня времени: стоит позади фермы
+    P.drawTowerBg = function () {
+      const t = this.sTower;
+      const g = this._st;
+      if (!t || !g) return;
+      const ctx = this.ctx;
+      const now = Date.now();
+      const s = t.show;
+      const rise = s ? ease((s.t - TSHOW.riseFrom) / (TSHOW.riseTo - TSHOW.riseFrom)) : 1;
+      if (rise <= 0) return;
+      const A = towerArt();
+      const oy = Math.round((1 - rise) * (g.h + 10));
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.beginPath();
+      ctx.rect(0, 0, this.cw, g.baseY);
+      ctx.clip();
+      // тень на траве
+      ctx.drawImage(A.canvas, g.x, g.y + oy, g.w, g.h);
+      ctx.restore();
+      if (s && rise < 1) dust(ctx, g.x, g.w, g.baseY, Math.max(1, g.s), now);
+      if (rise < 1) return;
+
+      // циферблат: свечение, когда башня готова, и в момент ударов
+      const k = g.s;
+      const cx = g.x + A.clock.x * k;
+      const cy = g.y + A.clock.y * k;
+      const R = A.clock.r * k;
+      let glow = 0;
+      let spin = 0;
+      if (s && s.t >= TSHOW.strike) {
+        const since = s.t - TSHOW.strike;
+        glow = since < 13 * TSHOW.strikeGap + 0.4 ? 1 - ((since % TSHOW.strikeGap) / TSHOW.strikeGap) * 0.6 : 0.5;
+        spin = since;
+      } else if (t.ready) glow = 0.55 + 0.35 * Math.sin(now / 260);
+      ctx.save();
+      if (glow > 0) {
+        const gr = ctx.createRadialGradient(cx, cy, R * 0.4, cx, cy, R * 3);
+        gr.addColorStop(0, `rgba(127,252,255,${0.55 * glow})`);
+        gr.addColorStop(1, 'rgba(127,252,255,0)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(cx - R * 3, cy - R * 3, R * 6, R * 6);
+      }
+      // стрелки: идут по настоящим часам, при ударах бешено крутятся
+      const dt = new Date(now);
+      const mins = dt.getMinutes() + dt.getSeconds() / 60;
+      const hrs = (dt.getHours() % 12) + mins / 60;
+      let am = (mins / 60) * Math.PI * 2 - Math.PI / 2;
+      let ah = (hrs / 12) * Math.PI * 2 - Math.PI / 2;
+      if (spin > 0) { am -= spin * spin * 6; ah -= spin * spin * 0.5; }
+      else if (t.wave) { am += t.wave.t * 30; ah += t.wave.t * 3; }
+      const ps = Math.max(1, Math.round(k));
+      const hand = (a, len, col) => {
+        ctx.fillStyle = col;
+        for (let i = 0; i <= len; i += 0.5) dot(ctx, cx + Math.cos(a) * i * k, cy + Math.sin(a) * i * k, ps);
+      };
+      hand(ah, 6, '#3a2414');
+      hand(am, 9, '#1b0f06');
+      ctx.fillStyle = '#c0392b';
+      dot(ctx, cx, cy, ps * 2);
+      ctx.restore();
+
+      // готова: над башней покачивается песочные часы
+      if (t.ready && !s) {
+        ctx.save();
+        ctx.font = `${Math.round(18 + 6 * k)}px ${EMOJI_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⏳', Math.round(g.cx), Math.round(Math.max((this.skyTop || 40) + 10, g.y - 12 * Math.max(1, k)) + Math.sin(now / 300) * 5));
+        ctx.restore();
+      }
+    };
+
+    // Звёздные врата: стоят в пруду
+    P.drawGateBg = function () {
+      const gt = this.sGate;
+      const g = this._sgt;
+      if (!gt || !g) return;
+      const ctx = this.ctx;
+      const now = Date.now();
+      const s = gt.show;
+      const rise = s ? ease((s.t - GSHOW.riseFrom) / (GSHOW.riseTo - GSHOW.riseFrom)) : 1;
+      if (rise <= 0) return;
+      const A = gateArt();
+      const oy = Math.round((1 - rise) * (g.h + 10));
+      // рябь на воде вокруг основания
+      ctx.save();
+      ctx.strokeStyle = 'rgba(200,240,255,0.55)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const u = ((now / 2200 + i / 3) % 1);
+        ctx.globalAlpha = (1 - u) * 0.6 * rise;
+        ctx.beginPath();
+        ctx.ellipse(g.cx, g.baseY - 4 * g.s, (30 + u * 40) * g.s, (7 + u * 9) * g.s, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.beginPath();
+      ctx.rect(0, 0, this.cw, g.baseY);
+      ctx.clip();
+      ctx.drawImage(A.canvas, g.x, g.y + oy, g.w, g.h);
+      ctx.restore();
+      if (s && rise < 1) dust(ctx, g.x, g.w, g.baseY, Math.max(1, g.s), now);
+      if (rise < 1) return;
+
+      // вихрь в кольце: чем ближе выход кита, тем ярче
+      const open = s ? ease((s.t - GSHOW.open) / 1.0) : 1;
+      const k = g.s;
+      const vx = g.x + A.vortex.x * k;
+      const vy = g.y + A.vortex.y * k;
+      const vr = A.vortex.r * k * (0.1 + 0.9 * open);
+      const bright = s ? open : gt.fly ? 1 : 0.55 + 0.45 * (gt.t / SG.interval);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(vx, vy, vr, 0, Math.PI * 2);
+      ctx.clip();
+      const gr = ctx.createRadialGradient(vx, vy, 0, vx, vy, vr);
+      gr.addColorStop(0, `rgba(255,255,255,${0.9 * bright})`);
+      gr.addColorStop(0.35, `rgba(127,252,255,${0.7 * bright})`);
+      gr.addColorStop(1, `rgba(60,30,170,${0.9 * bright})`);
+      ctx.fillStyle = gr;
+      ctx.fillRect(vx - vr, vy - vr, vr * 2, vr * 2);
+      const ps = Math.max(1, Math.round(k * 1.5));
+      for (let arm = 0; arm < 3; arm++) {
+        for (let i = 0; i < 26; i++) {
+          const a = i * 0.28 + now / 700 + arm * 2.094;
+          const r = (i / 26) * vr;
+          ctx.fillStyle = i % 3 ? 'rgba(220,250,255,0.85)' : 'rgba(255,215,90,0.9)';
+          dot(ctx, vx + Math.cos(a) * r, vy + Math.sin(a) * r, ps * (1 + (i % 2)));
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        const tw = 0.5 + 0.5 * Math.sin(now / 180 + i * 2.3);
+        ctx.fillStyle = `rgba(255,255,255,${tw})`;
+        dot(ctx, vx + Math.cos(i * 2.4) * vr * 0.8 * ((i % 3) / 3 + 0.3), vy + Math.sin(i * 1.7) * vr * 0.8 * ((i % 4) / 4 + 0.2), ps);
+      }
+      ctx.restore();
+      // руны бегут по кольцу
+      ctx.save();
+      A.runes.forEach(([rx, ry], i) => {
+        const a = clamp(0.35 + 0.65 * Math.sin(now / 300 - i * 0.7), 0, 1) * bright;
+        ctx.fillStyle = `rgba(127,252,255,${a})`;
+        dot(ctx, g.x + rx * k, g.y + ry * k, Math.max(2, Math.round(2 * k)));
+      });
+      ctx.restore();
+    };
+
+    // Кит, звёзды, волны и показы: поверх всего
+    const baseRender = P.render;
+    P.render = function () {
+      baseRender.call(this);
+      this.drawDragonFront();
+      this.drawTowerFront();
+      this.drawGateFront();
+    };
+
+    P.drawDragonFront = function () {
+      const d = this.dragon;
+      const g = this._dg;
+      if (!d || !g) return;
+      const ctx = this.ctx;
+      const now = Date.now();
+      let fx = null;
+      let fy = 0;
+      let dir = 1;
+      if (d.show && d.show.t >= SHOW.swoop && d.show.t < SHOW.land) {
+        fx = d.show.x;
+        fy = d.show.y;
+      } else if (d.fly) {
+        fx = d.fly.x;
+        fy = d.fly.y;
+        dir = d.fly.dir;
+      }
+      if (fx !== null) {
+        const ph = [0, 1, 2, 1][Math.floor(now / (d.fly && d.fly.caught ? 90 : 130)) % 4];
+        const breath = d.fly && !d.fly.caught && ((now % 4200) < 900 || d.fly.t < 1.2); // пасть открыта при взлёте и временами в полёте
+        const spr = frame('f', d.lvl, ph, breath ? 3 : 1);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(Math.round(fx), Math.round(fy));
+        ctx.scale(dir, 1);
+        ctx.drawImage(spr, -52 * g.pd, -42 * g.pd, spr.width * g.pd, spr.height * g.pd);
+        if (breath) flame(ctx, 98 * g.pd - 52 * g.pd, 25 * g.pd - 42 * g.pd, 1, 2 * g.pd, now);
+        ctx.restore();
+        // подсказка «лови»: мерцающая рамка вокруг дракона, пока его можно поймать
+        if (d.fly && !d.fly.caught && !d.show) {
+          const a = 0.35 + 0.35 * Math.sin(now / 180);
+          const r = Math.max(54, 50 * g.pd);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.strokeStyle = '#ffd23f';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.arc(Math.round(fx), Math.round(fy), r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      if (d.show) this.drawBanner(d.show.t, {
+        end: SHOW.end, t0: SHOW.land - 0.2, dim: 'rgba(20, 8, 40, A)', dimMax: 0.32,
+        l1: 'ТАЙНА РАСКРЫТА!', l2: 'ГОРА ДРАКОНА', l3: 'Лови дракона, когда он взлетит!',
+        c1: '#ffd23f', s1: '#5a1000', c2: '#ff7a5a', s2: '#2a0509',
+      });
+    };
+
+    P.drawTowerFront = function () {
+      const t = this.sTower;
+      const g = this._st;
+      if (!t || !g) return;
+      const ctx = this.ctx;
+      const k = Math.max(1, g.s);
+      // волна времени расходится от башни над всем полем
+      if (t.wave) {
+        const u = t.wave.t / 1.6;
+        ctx.save();
+        ctx.strokeStyle = '#7ffcff';
+        ctx.lineWidth = Math.max(2, 5 * (1 - u));
+        ctx.globalAlpha = (1 - u) * 0.8;
+        const cx = g.cx;
+        const cy = g.y + 44 * g.s;
+        for (let i = 0; i < 2; i++) {
+          const uu = clamp(u - i * 0.12, 0, 1);
+          ctx.beginPath();
+          ctx.arc(cx, cy, uu * Math.max(this.cw, this.ch) * 0.9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // тёплая вспышка («время сдвинулось»)
+      if (t.flash > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 226, 150, ${0.38 * t.flash})`;
+        ctx.fillRect(0, 0, this.cw, this.ch);
+        ctx.restore();
+      }
+      if (t.show) {
+        // стрелки на мгновение «поворачивают время»: лёгкий сепия-фильтр на раскрытии
+        this.drawBanner(t.show.t, {
+          end: TSHOW.end, t0: TSHOW.banner, dim: 'rgba(40, 24, 8, A)', dimMax: 0.3,
+          l1: 'ТАЙНА РАСКРЫТА!', l2: 'БАШНЯ ВРЕМЕНИ', l3: 'Тапни по башне: посевы вырастут мгновенно!',
+          c1: '#ffd23f', s1: '#3a2000', c2: '#7ffcff', s2: '#07303a',
+        });
+      }
+    };
+
+    P.drawGateFront = function () {
+      const gt = this.sGate;
+      const g = this._sgt;
+      if (!gt || !g) return;
+      const ctx = this.ctx;
+      const now = Date.now();
+      const s = gt.show;
+      const ws = whaleScale(g);
+      // ночь на время раскрытия: тёмное небо со звёздами и северным сиянием
+      if (s) {
+        const a = Math.min(1, s.t / 1.5, (GSHOW.end - s.t) / 2);
+        if (a > 0) {
+          ctx.save();
+          ctx.fillStyle = `rgba(6, 8, 42, ${0.62 * a})`;
+          ctx.fillRect(0, 0, this.cw, this.ch);
+          for (let x = 0; x < this.cw; x += 10) {
+            const y = this.ch * 0.2 + Math.sin(x / 90 + now / 900) * 22 + Math.sin(x / 37) * 6;
+            ctx.fillStyle = `rgba(${x % 20 ? '80,255,200' : '170,120,255'},${0.16 * a})`;
+            ctx.fillRect(x, y, 10, 60 + Math.sin(x / 50 + now / 500) * 20);
+          }
+          for (let i = 0; i < 40; i++) {
+            const tw = 0.5 + 0.5 * Math.sin(now / 250 + i * 3.1);
+            ctx.fillStyle = `rgba(255,255,255,${a * tw})`;
+            ctx.fillRect(Math.round(((i * 97) % 100) / 100 * this.cw), Math.round(((i * 53) % 70) / 100 * this.ch), 2, 2);
+          }
+          ctx.restore();
+        }
+      }
+      // звёздный след кита при раскрытии
+      if (s && s.trail) {
+        ctx.save();
+        s.trail.forEach((q) => {
+          ctx.globalAlpha = Math.max(0, q.a);
+          ctx.fillStyle = q.r > 3 ? '#fff3a0' : '#9fe6ff';
+          ctx.fillRect(Math.round(q.x), Math.round(q.y), 4 + Math.round(q.r / 2), 4 + Math.round(q.r / 2));
+        });
+        ctx.restore();
+      }
+      // кит
+      let wx = null;
+      let wy = 0;
+      let wd = 1;
+      if (s && s.t >= GSHOW.whale && s.t < GSHOW.dive) { wx = s.wx; wy = s.wy; wd = s.wdir; }
+      else if (gt.fly) { wx = gt.fly.x; wy = gt.fly.y; wd = gt.fly.dir; }
+      if (wx !== null) {
+        const ph = [0, 1, 2, 1][Math.floor(now / 260) % 4];
+        const spr = whaleFrame(ph, Math.floor(now / 1500) % 2);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(Math.round(wx), Math.round(wy));
+        ctx.scale(-wd, 1); // рисунок смотрит вправо
+        // свечение вокруг кита
+        const gr = ctx.createRadialGradient(0, 0, 10, 0, 0, WHALE_W * 0.7 * ws);
+        gr.addColorStop(0, 'rgba(127,200,255,0.28)');
+        gr.addColorStop(1, 'rgba(127,200,255,0)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(-WHALE_W * ws, -WHALE_H * ws, WHALE_W * 2 * ws, WHALE_H * 2 * ws);
+        ctx.drawImage(spr, -WHALE_W * 0.5 * ws, -WHALE_H * 0.5 * ws, WHALE_W * ws, WHALE_H * ws);
+        ctx.restore();
+        // фонтан из «звёздной пыли» над китом
+        ctx.save();
+        for (let i = 0; i < 7; i++) {
+          const u = ((now / 900 + i / 7) % 1);
+          ctx.globalAlpha = (1 - u) * 0.9;
+          ctx.fillStyle = i % 2 ? '#ffffff' : '#9fe6ff';
+          dot(ctx, wx + wd * 6 * ws + Math.sin(i * 2) * 14 * u * ws, wy - 28 * ws - u * 36 * ws, Math.max(2, 3 * ws));
+        }
+        ctx.restore();
+      }
+      // звёзды для сбора
+      const spr = starSprite();
+      gt.stars.forEach((st) => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const us = Math.max(1, this.uiScale || 1);
+        let sc = Math.max(2, Math.round(2.2 * g.s * us));
+        let alpha = 1;
+        if (st.got) { const u = st.pop / 0.5; sc *= 1 + u * 1.6; alpha = 1 - u; }
+        else {
+          sc *= 1 + 0.12 * Math.sin(now / 160 + st.rnd);
+          if (st.life - st.age < 2) alpha = 0.4 + 0.6 * Math.abs(Math.sin(now / 90)); // скоро исчезнет: мигает
+        }
+        ctx.globalAlpha = alpha;
+        // сияние
+        if (!st.got) {
+          const rg = ctx.createRadialGradient(st.x, st.y, 2, st.x, st.y, 22 * us);
+          rg.addColorStop(0, 'rgba(255,240,150,0.55)');
+          rg.addColorStop(1, 'rgba(255,240,150,0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(st.x - 22 * us, st.y - 22 * us, 44 * us, 44 * us);
+        }
+        ctx.drawImage(spr, Math.round(st.x - 6.5 * sc), Math.round(st.y - 6.5 * sc), 13 * sc, 13 * sc);
+        ctx.restore();
+      });
+      if (s) {
+        this.drawBanner(s.t, {
+          end: GSHOW.end, t0: GSHOW.banner, dim: null, dimMax: 0,
+          l1: 'ТАЙНА РАСКРЫТА!', l2: 'ЗВЁЗДНЫЕ ВРАТА', l3: 'Лови звёзды, которые роняет кит!',
+          c1: '#ffd23f', s1: '#1b0a52', c2: '#9fe6ff', s2: '#0b1038',
+        });
+      }
+    };
+
+    // Общая надпись раскрытия: cfg = { end, t0, dim, dimMax, l1, l2, l3, c1, s1, c2, s2 }
+    P.drawBanner = function (t, cfg) {
+      const ctx = this.ctx;
+      const W = this.cw;
+      const H = this.ch;
+      if (cfg.dim) {
+        const dim = Math.min(1, t / 0.6, (cfg.end - t) / 1.2);
+        if (dim > 0) {
+          ctx.save();
+          ctx.fillStyle = cfg.dim.replace('A', String(cfg.dimMax * dim));
+          ctx.fillRect(0, 0, W, H);
+          ctx.restore();
+        }
+      }
+      if (t < cfg.t0 || t > cfg.end - 0.4) return;
+      const k = t - cfg.t0;
+      const fade = Math.min(1, k / 0.3, (cfg.end - 0.4 - t) / 0.7);
+      const grow = 0.6 + 0.4 * Math.min(1, k / 0.5);
+      const fs = Math.max(14, Math.min(40, W / 20)) * grow * (1 + 0.03 * Math.sin(k * 6));
+      const cx = W / 2;
+      const cy = H * 0.34;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const text = (s, y, size, color, shadow) => {
+        ctx.font = `${Math.round(size)}px 'Press Start 2P', ${EMOJI_FONT}`;
+        ctx.fillStyle = shadow;
+        ctx.fillText(s, Math.round(cx) + Math.max(2, size / 10), Math.round(y) + Math.max(2, size / 10));
+        ctx.fillStyle = color;
+        ctx.fillText(s, Math.round(cx), Math.round(y));
+      };
+      text(cfg.l1, cy, fs, cfg.c1, cfg.s1);
+      text(cfg.l2, cy + fs * 1.4, fs * 0.8, cfg.c2, cfg.s2);
+      text(cfg.l3, cy + fs * 2.4, Math.max(8, fs * 0.3), '#ffffff', '#000000');
+      ctx.restore();
+    };
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   installExtras(PixelFarm);
-  installDragon(PixelFarm);
+  installSecrets(PixelFarm);
   installFruitIcons(PixelFarm);
   window.pixelFarm = new PixelFarm();
 });
