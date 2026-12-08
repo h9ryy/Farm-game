@@ -4594,62 +4594,49 @@ function installSecrets(PF) {
 }
 
   // ======================= ГОРА =======================
-  // cw x ch — размер в «пикселях» рисунка. Гора слева обрезана краем экрана, справа спускается к траве.
-  // Вершина: узкая площадка между двух каменных зубцов («трон»), на ней сидит дракон.
-  // Возвращает холст, точку площадки perch и трещины с лавой (для мерцания).
+  // cw x ch — размер в «пикселях» рисунка. Массивная скала: широкое плато с каменной короной, отвесные грани
+  // с яркой подсветкой, лавовые реки, кристаллы и осыпь у подножия.
+  // Возвращает холст, точку площадки perch (где сидит дракон) и трещины с лавой (для мерцания).
   function drawMountain(cw, ch, seed = 7) {
     const g = makeGrid(cw, ch);
     const rnd = mulberry(seed);
-    const peakX = Math.round(cw * 0.42);
-    const hw = Math.max(8, Math.round(cw * 0.115)); // половина ширины площадки
-    const T0 = Math.round(ch * 0.05) + 12;         // высота площадки сверху (место под зубцы)
-    // дрожание: небольшие уступы на склонах
-    const jit = [];
-    let j = 0;
-    for (let x = 0; x < cw; x++) {
-      if (x % 5 === 0) j = Math.round((rnd() - 0.5) * 3);
-      jit.push(j);
-    }
+    const T0 = Math.max(17, Math.round(ch * 0.22));      // высота плато сверху (место под зубцы)
+    const px0 = Math.round(cw * 0.14);                    // левый край плато
+    const px1 = Math.round(cw * 0.7);                     // правый край плато
     const top = new Array(cw);
     for (let x = 0; x < cw; x++) {
-      const d = x - peakX;
-      let f;
-      if (Math.abs(d) <= hw) f = 1;
-      else if (d < 0) {
-        const u = (-d - hw) / Math.max(1, peakX - hw);            // 0 у площадки, 1 у левого края
-        f = 1 - 0.74 * Math.pow(u, 0.85) - 0.05 * Math.floor(u * 6) / 6; // склон со ступенями
-      } else {
-        const v = (d - hw) / Math.max(1, cw - peakX - hw);         // 0 у площадки, 1 у правого края
-        f = 0.97 * Math.pow(1 - v, 1.05) - 0.08 * Math.floor(v * 7) / 7;
-        f += 0.17 * Math.exp(-Math.pow((v - 0.58) / 0.13, 2));     // второй пик справа
+      let d;
+      if (x >= px0 && x <= px1) d = 0;
+      else if (x < px0) d = 0.97 * (1 - Math.pow(1 - (px0 - x) / Math.max(1, px0), 2.6)); // левая стена: отвесная, потом осыпь
+      else {
+        const v = (x - px1) / Math.max(1, cw - 1 - px1);
+        const s = 0.97 * (1 - Math.pow(1 - v, 2));
+        d = 0.45 * s + 0.55 * (Math.round(s * 5) / 5);   // правый склон уступами
       }
-      f = Math.max(0.04, Math.min(1, f));
-      const area = Math.abs(d) <= hw;
-      top[x] = Math.round(T0 + (ch - T0) * (1 - f) + (area ? 0 : jit[x]));
+      top[x] = Math.round(T0 + (ch - T0) * d) + (x >= px0 && x <= px1 && rnd() < 0.1 ? 1 : 0);
     }
-    // зубцы-«рога» по краям площадки: левый выше, правый ниже
+    // каменная корона: зубцы по краям плато
     const spire = (cx, wBase, hgt) => {
       for (let k = -wBase; k <= wBase; k++) {
         const x = cx + k;
         if (x < 0 || x >= cw) continue;
-        const t = Math.round(T0 - hgt * (1 - Math.abs(k) / (wBase + 0.5)) + (rnd() < 0.3 ? 1 : 0));
-        top[x] = Math.min(top[x], t);
+        top[x] = Math.min(top[x], Math.round(T0 - hgt * (1 - Math.abs(k) / (wBase + 0.5)) + (rnd() < 0.3 ? 1 : 0)));
       }
     };
-    spire(peakX - hw - 1, 5, 14);
-    spire(peakX - hw - 8, 4, 8);
-    spire(peakX + hw + 1, 4, 10);
-    spire(peakX + hw + 7, 3, 5);
-    // трещины с лавой: от площадки вниз
+    spire(px0 + 2, 4, 15);
+    spire(px0 + 11, 3, 8);
+    spire(px1 - 3, 5, 13);
+    spire(px1 - 13, 3, 7);
+    // лавовые реки: с края плато вниз по передней стене
     const cracks = [];
-    for (let k = 0; k < 2; k++) {
-      let x = Math.round(peakX + (k - 0.5) * hw * 1.3 + (rnd() - 0.5) * 3);
-      let y = top[Math.max(0, Math.min(cw - 1, x))] + 4;
-      const len = Math.round(ch * (0.16 + rnd() * 0.2));
+    for (let k = 0; k < 3; k++) {
+      let x = Math.round(px0 + (px1 - px0) * (0.18 + 0.32 * k) + (rnd() - 0.5) * 3);
+      let y = top[Math.max(0, Math.min(cw - 1, x))] + 3;
+      const len = Math.round((ch - T0) * (0.45 + rnd() * 0.3));
       for (let i = 0; i < len; i++) {
         cracks.push([x, y]);
         y += 1;
-        if (rnd() < 0.55) x += rnd() < 0.7 ? (x >= peakX ? 1 : -1) : (x >= peakX ? -1 : 1); // трещина идёт вдоль склона
+        if (rnd() < 0.5) x += rnd() < 0.5 ? 1 : -1;
       }
     }
     const crackSet = new Set(cracks.map(([x, y]) => `${x},${y}`));
@@ -4657,56 +4644,64 @@ function installSecrets(PF) {
       for (let a = -2; a <= 2; a++) for (let b = -1; b <= 1; b++) if (crackSet.has(`${x + a},${y + b}`)) return true;
       return false;
     };
-    // палитра породы: от тёмной к светлой, холодный сине-фиолетовый камень
-    const pal = ['#2f3640', '#3e4652', '#535c69', '#6c7684', '#8a95a3', '#aab4c0', '#cdd5de'];
+    // яркая палитра: глубокий фиолетовый -> сиреневый -> почти белый
+    const pal = ['#1b1240', '#2c1c66', '#43299b', '#6a46d6', '#8e69f2', '#b99cff', '#e4d6ff'];
+    // грани: колонны разной яркости
+    const facetW = Math.max(5, Math.round(cw / 16));
+    const facet = [];
+    for (let i = 0; i < Math.ceil(cw / facetW) + 2; i++) facet.push(i % 2 ? 1 : (rnd() < 0.5 ? 0 : -1));
     for (let x = 0; x < cw; x++) {
       for (let y = top[x]; y < ch; y++) {
         const depth = y - top[x];
-        const slope = top[Math.max(0, x - 2)] - top[Math.min(cw - 1, x + 2)]; // >0: поднимается вправо (левый склон, на свету)
-        let ti = 3;
-        if (slope > 3) ti = 4;
-        else if (slope > 0) ti = 3;
-        else if (slope < -3) ti = 1;
-        else ti = 2;
-        // каменные грани: наклонные полосы чередуют светлые и тёмные плоскости
-        const band = Math.floor((x * 0.9 + y * 0.55 + Math.sin(y / 9) * 3) / 10);
-        const face = [0, 1, -1][((band % 3) + 3) % 3];
-        ti += face;
-        // кромка сверху светлая
+        let ti;
+        if (x < px0 + 1) ti = 4;                 // левая стена на свету
+        else if (x <= px1) ti = 3;               // передняя грань
+        else ti = 2;                             // правый склон в тени
+        ti += facet[Math.floor((x + y * 0.12) / facetW)] || 0;
+        if (x < px0 + 1 && x >= 0) ti += (x % 3 === 0 ? 1 : 0);
+        // пласты породы: тёмные линии через равные промежутки
+        if (depth > 6 && Math.round(y + Math.sin(x / 9) * 1.5) % 9 === 0) ti -= 1; // тонкие линии пластов
+        // верхняя кромка и плато светлые
         if (depth < 1) ti = 6;
         else if (depth < 3) ti = Math.max(ti, 5);
-        // слои породы
-        if (depth > 10 && Math.floor((y + Math.sin(x / 6) * 2) / 7) % 3 === 0) ti -= 1;
         const sp = rnd();
-        if (sp < 0.05) ti -= 1;
-        else if (sp > 0.96) ti += 1;
-        if (y > ch - 6) ti -= 1;
+        if (sp < 0.025) ti -= 1;
+        else if (sp > 0.975) ti += 1;
+        if (y > ch - 7) ti -= 1;
         ti = Math.max(0, Math.min(6, ti));
         let col = pal[ti];
-        if (near(x, y) && !crackSet.has(`${x},${y}`)) col = ti > 3 ? '#8f6a5f' : '#5a3d3a'; // тёплый отсвет лавы
+        if (near(x, y) && !crackSet.has(`${x},${y}`)) col = ti > 3 ? '#e07a9a' : '#8f3366'; // тёплый отсвет лавы
         g.set(x, y, col);
       }
     }
     // тёмный контур по верху
     for (let x = 0; x < cw; x++) {
-      g.set(x, top[x] - 1, '#150f26');
-      if (x > 0 && top[x] - top[x - 1] > 1) for (let y = top[x - 1]; y < top[x]; y++) g.set(x - 1, y, '#150f26');
-      if (x > 0 && top[x - 1] - top[x] > 1) for (let y = top[x]; y < top[x - 1]; y++) g.set(x, y, '#150f26');
+      g.set(x, top[x] - 1, '#120a2c');
+      if (x > 0 && top[x] - top[x - 1] > 1) for (let y = top[x - 1]; y < top[x]; y++) g.set(x - 1, y, '#120a2c');
+      if (x > 0 && top[x - 1] - top[x] > 1) for (let y = top[x]; y < top[x - 1]; y++) g.set(x, y, '#120a2c');
     }
     // лава в трещинах
     cracks.forEach(([x, y], i) => {
       if (y >= ch - 3) return;
-      g.set(x, y, i % 4 === 0 ? '#f6c25a' : '#e0771f');
-      g.set(x + 1, y, '#b8380f');
+      g.set(x, y, i % 4 === 0 ? '#fff0a0' : '#ffa21f');
+      g.set(x + 1, y, '#e0471a');
+      g.set(x - 1, y, '#7a1f3a');
     });
-    // валуны на площадке и по краям, чтобы вершина смотрелась естественно
-    const py = top[peakX];
-    [[-hw + 2, 5], [hw - 6, 4], [hw - 2, 3]].forEach(([dx, s]) => {
-      const bx = peakX + dx;
-      g.rect(bx, py - s + 1, s + 3, s, '#6a5f8c');
-      g.rect(bx + 1, py - s, s + 1, 1, '#a398c6');
-      g.rect(bx, py - 1, s + 3, 1, '#2b2342');
+    // валуны на плато
+    const py = T0;
+    [[px0 + 14, 5], [px1 - 18, 4], [px1 - 8, 3]].forEach(([bx, s]) => {
+      g.rect(bx, py - s + 1, s + 3, s, '#7a5ae0');
+      g.rect(bx + 1, py - s, s + 1, 1, '#c9b6ff');
+      g.rect(bx, py - 1, s + 3, 1, '#2a1a5e');
     });
+    // кристаллы: на краю плато и у подножия
+    const crystal = (cx, by, h) => {
+      part(g, [[cx - 2, by], [cx, by - h], [cx + 2, by]], { base: '#3fd0ff', hi: '#d6fbff', lo: '#1a7fc0', edge: '#0b2f5a' });
+      part(g, [[cx + 1, by], [cx + 3, by - Math.round(h * 0.7)], [cx + 5, by]], { base: '#7ffcff', hi: '#ffffff', lo: '#2aa6d8', edge: '#0b2f5a' });
+    };
+    crystal(px1 - 24, T0, 8);
+    crystal(Math.round(cw * 0.05) + 2, ch - 4, 9);
+    crystal(Math.round(cw * 0.93), ch - 4, 7);
     // сосны на нижних склонах
     const pine = (x, y) => {
       g.rect(x, y - 3, 1, 3, '#4a2f18');
@@ -4716,37 +4711,38 @@ function installSecrets(PF) {
       g.rect(x, y - 11, 1, 2, '#46b36a');
       g.rect(x - 2, y - 7, 1, 1, '#46b36a');
     };
-    for (let i = 0; i < Math.round(cw / 12); i++) {
-      const x = Math.round(cw * (0.12 + rnd() * 0.84));
-      const y = Math.min(ch - 3, Math.max(top[x] + 8, Math.round(ch * (0.72 + rnd() * 0.2))));
-      if (y > top[x] + 6) pine(x, y);
+    for (let i = 0; i < Math.round(cw / 16); i++) {
+      const x = Math.round(cw * (0.04 + rnd() * 0.92));
+      const y = Math.min(ch - 3, Math.max(top[x] + 10, Math.round(ch * (0.8 + rnd() * 0.15))));
+      if (y > top[x] + 8) pine(x, y);
     }
-    // дымка у подножия: полупрозрачная голубоватая плёнка «сеткой»
-    for (let y = ch - 16; y < ch - 3; y++) {
+    // дымка у подножия
+    for (let y = ch - 14; y < ch - 3; y++) {
       for (let x = 0; x < cw; x++) {
-        if (g.get(x, y) && (x + y) % 2 === 0 && rnd() < (y - (ch - 16)) / 18) g.set(x, y, '#7f93b8');
+        if (g.get(x, y) && (x + y) % 2 === 0 && rnd() < (y - (ch - 14)) / 18) g.set(x, y, '#8fa3d8');
       }
     }
     // трава у подножия, кусты, камни
     for (let x = 0; x < cw; x++) {
-      const gh = 3 + Math.round(rnd() * 2) + (x > cw * 0.78 ? Math.round((x - cw * 0.78) * 0.22) : 0);
+      const gh = 3 + Math.round(rnd() * 2) + (x > cw * 0.78 ? Math.round((x - cw * 0.78) * 0.2) : 0);
       for (let y = ch - gh; y < ch; y++) {
         if (g.get(x, y) !== null || y >= top[x]) g.set(x, y, y === ch - gh ? '#8fd68a' : y < ch - 1 ? '#4cae4f' : '#3a8f45');
       }
     }
-    for (let i = 0; i < Math.round(cw / 14); i++) {
+    for (let i = 0; i < Math.round(cw / 16); i++) {
       const x = Math.round(rnd() * (cw - 8)) + 2;
       const y = ch - 4;
       if (rnd() < 0.6) { g.rect(x, y - 4, 7, 4, '#3f9a45'); g.rect(x + 1, y - 5, 5, 2, '#58c05c'); g.set(x + 2, y - 3, '#e74c3c'); }
       else { g.rect(x, y - 3, 6, 3, '#8a8f98'); g.rect(x + 1, y - 4, 4, 1, '#c9ced6'); }
     }
-    // череп и кости на склоне
+    // череп и кости у подножия
     const sx = Math.round(cw * 0.8);
-    const sy = Math.max(top[Math.min(cw - 1, sx)] + 4, ch - 26);
+    const sy = ch - 14;
     g.rect(sx, sy, 6, 5, '#efe3c4'); g.rect(sx + 1, sy + 5, 4, 2, '#efe3c4');
     g.rect(sx + 1, sy + 1, 1, 2, '#1b1530'); g.rect(sx + 4, sy + 1, 1, 2, '#1b1530'); g.set(sx + 3, sy + 3, '#1b1530');
     g.rect(sx - 4, sy + 6, 5, 1, '#efe3c4'); g.rect(sx + 7, sy + 7, 4, 1, '#efe3c4');
-    const perch = { x: peakX, y: top[peakX] };
+    const px = Math.round(px0 + (px1 - px0) * 0.5); // дракон ближе к середине горы
+    const perch = { x: px, y: top[px] };
     return { canvas: g.toCanvas(), perch, top, cracks: cracks.filter(([, y]) => y < ch - 3) };
 }
 
@@ -4794,15 +4790,15 @@ function installSecrets(PF) {
     c.fillRect(0, 0, S, S);
     c.fillStyle = '#c9ecff';
     c.fillRect(0, 36, S, 28);
-    const m = drawMountain(56, 28, 7);
-    const k = S / 56;
-    const my = S - Math.round(28 * k);
-    c.drawImage(m.canvas, 0, my, S, Math.round(28 * k));
+    const MH = 36;
+    const m = drawMountain(64, MH, 7);
+    const my = S - MH;
+    c.drawImage(m.canvas, 0, my);
     const p = drawPerched(lvl, 0, 1);
-    const dk = 0.46;
+    const dk = 0.4;
     const w = Math.round(p.width * dk);
     const h = Math.round(p.height * dk);
-    c.drawImage(p, Math.round(m.perch.x * k - w * 0.5), my + Math.round(m.perch.y * k) - Math.round(h * 0.93), w, h);
+    c.drawImage(p, Math.round(m.perch.x - w * 0.5), my + m.perch.y - Math.round(h * 0.93), w, h);
     return cv;
 }
   // ======================= БАШНЯ ВРЕМЕНИ =======================
@@ -5095,48 +5091,47 @@ function installSecrets(PF) {
 
   // ---------- Размеры и место горы на экране ----------
   // pd — размер «пикселя» рисунка в экранных пикселях (на телефоне 1, на большом экране 2-3)
-  const mountainStrip = (w) => clamp(w * 0.125, 84, 280); // ширина горы лёжа (небольшая, чтобы не затмевать ферму)
+  const mountainStrip = (w) => clamp(w * 0.16, 110, 340); // ширина горы лёжа
+  const mountainLeft = (w) => Math.round(w * 0.06);       // отступ горы от левого края лёжа
   function geom(w, h, horizon, top, gy, tile) {
     const pd = tile >= 130 ? 3 : tile >= 70 ? 2 : 1;
     const land = w >= h;
     const mwPx = land ? mountainStrip(w) : clamp(w * 0.24, 90, 130);
     const cw = Math.round(mwPx / pd);
-    const baseY = land ? Math.round(horizon + (h - horizon) * 0.72) : Math.round(Math.min(horizon + (h - horizon) * 0.25, gy + 8));
-    let ch = Math.round(cw * 0.78);
-    ch = Math.max(24, Math.min(ch, Math.floor((baseY - top - 66 * pd) / pd)));
-    return { pd, land, cw, ch, x: -Math.round(0.08 * cw * pd), baseY, top, mw: cw * pd, mh: ch * pd };
+    const drop = land ? Math.round(clamp(h * 0.06, 16, 44)) : 0; // на сколько гора опущена (пруд при этом остаётся на месте)
+    const baseY = land ? Math.round(horizon + (h - horizon) * 0.75) + drop : Math.round(Math.min(horizon + (h - horizon) * 0.25, gy + 8));
+    let ch = Math.round(cw * (land ? 0.6 : 0.8));
+    ch = Math.max(30, Math.min(ch, Math.floor((baseY - top - 66 * pd) / pd)));
+    return { pd, land, cw, ch, x: land ? mountainLeft(w) - Math.round(0.158 * cw * pd) : -Math.round(0.08 * cw * pd), baseY, drop, top, mw: cw * pd, mh: ch * pd };
 }
 
-  // Башня и врата. ПК и телефон лёжа: справа башня на заднем плане, под ней пруд, а врата стоят в пруду.
-  // Пруд всегда виден: он смещается влево от панели семян (ax1 — правая граница поля).
-  // Телефон стоя: все три здания в ряд над фермой (гора, башня, врата).
-  // Возвращает { tower, gate, pond }: x, y — левый верхний угол, s — масштаб, w, h — размер на экране, baseY — земля.
+  // Башня и врата стоят справа одной колонкой: башня сверху, врата под ней (на траве).
+  // ax1 — правая граница поля (до панели семян). Телефон стоя: все три здания в ряд над фермой (гора, башня, врата).
+  // Возвращает { tower, gate }: x, y — левый верхний угол, s — масштаб, w, h — размер на экране, baseY — земля.
   function geomRight(game, w, h, horizon, top, gy, tile, ax1) {
     const land = w >= h;
     const mk = (cx, baseY, s, W, H) => ({ x: Math.round(cx - (W * s) / 2), y: Math.round(baseY - H * s), s, w: Math.round(W * s), h: Math.round(H * s), baseY: Math.round(baseY), cx: Math.round(cx) });
     if (land) {
       const big = w >= 1000 && h >= 680; // на большом экране врата и кит крупнее
       const S = game.sceneS || 1;
-      const prx = clamp(Math.ceil(w / S) * 0.07, 48, 120) * S; // радиус пруда на экране
+      const prx = clamp(Math.ceil(w / S) * 0.07, 48, 120) * S;
       const pry = Math.round(prx * 0.55);
       const gs = big ? 2 : 0.85;
-      const pondX = Math.min(w * 0.88, ax1 - prx - 14);
+      const ts0 = big ? null : 1;
       const gBase0 = horizon + (h - horizon) * 0.5 + pry * 0.35;
       const gY0 = gBase0 - GATE_H * gs;
-      const ts = big ? clamp(Math.floor(((gY0 - 8 - top) / TOWER_H) * 2) / 2, 1, 2) : 1;
-      const tBase = Math.max(top + TOWER_H * ts * 0.82, gY0 - 8) + 14; // башня чуть ниже, чем раньше
+      const ts = ts0 || clamp(Math.floor(((gY0 - 8 - top) / TOWER_H) * 2) / 2, 1, 2);
+      const colX = Math.min(w * 0.895, ax1 - Math.max(TOWER_W * ts, GATE_W * gs) / 2 + 2); // колонка башни: у края, но не под карточками семян
+      const lower = big ? 2 : 35; // насколько башня опущена (меньше = выше)
+      const tBase = Math.max(top + TOWER_H * ts * 0.82, gY0 - 8) + lower;
       const gBase = Math.max(gY0, tBase + 6) + GATE_H * gs;
-      return {
-        tower: mk(ax1 - (TOWER_W * ts) / 2 - 4, tBase, ts, TOWER_W, TOWER_H),
-        gate: mk(pondX, gBase, gs, GATE_W, GATE_H),
-        pond: { x: pondX, y: gBase - pry * 0.35 },
-      };
+      return { tower: mk(colX, tBase, ts, TOWER_W, TOWER_H), gate: mk(colX, gBase, gs, GATE_W, GATE_H) };
     }
     // телефон стоя: в ряд над фермой
     const baseY = Math.round(Math.min(horizon + (h - horizon) * 0.25, gy + 8));
     const band = baseY - top - 4;
     const s = clamp(band / TOWER_H, 0.55, 1);
-    return { tower: mk(w * 0.5, baseY, s, TOWER_W, TOWER_H), gate: mk(w * 0.83, baseY, Math.min(s * 1.05, 1), GATE_W, GATE_H), pond: null };
+    return { tower: mk(w * 0.5, baseY, s, TOWER_W, TOWER_H), gate: mk(w * 0.83, baseY, Math.min(s * 1.05, 1), GATE_W, GATE_H) };
 }
 
   const frameCache = {};
@@ -5204,7 +5199,7 @@ function installSecrets(PF) {
       const wrap = this.canvas.parentElement;
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
-      this._dragonLeft = this.dragon && w >= h ? Math.round(mountainStrip(w) * 0.8) : 0;
+      this._dragonLeft = this.dragon && w >= h ? Math.round(mountainLeft(w) + mountainStrip(w) * 0.7) : 0;
       return baseResize.call(this, snap);
     };
 
@@ -5215,16 +5210,29 @@ function installSecrets(PF) {
         const g = geom(w, h, horizon, top, gy, tile);
         this._dg = g;
         out.push({ x: g.x, y: g.baseY - g.mh - 70 * g.pd, w: g.mw, h: g.mh + 70 * g.pd });
+        // пруд лёжа: прямо над драконом
+        const pp = perchPoint(g, 1);
+        const S = this.sceneS || 1;
+        const pry = Math.round(clamp(Math.ceil(w / S) * 0.07, 48, 120) * S * 0.55);
+        this._pond = g.land ? { x: g.x + g.mw / 2, y: Math.max(pp.y - g.drop - 71 * g.pd - 6 - (pry + 8), horizon + pry + 14) } : null; // пруд над серединой горы
       } else {
         this._dg = null;
+        this._pond = null;
       }
       this._st = null;
       this._sgt = null;
-      this._pond = null;
       if (this.sTower || this.sGate) {
         const r = geomRight(this, w, h, horizon, top, gy, tile, ax1);
+          // лёжа Звёздные врата стоят в пруду слева, над драконом
+        if (this.sGate && this._pond && this._dg && this._dg.land) {
+          const gs = r.gate.s;
+          const S2 = this.sceneS || 1;
+          const pry2 = Math.round(clamp(Math.ceil(w / S2) * 0.07, 48, 120) * S2 * 0.55);
+          const gb = this._pond.y + pry2 * 0.35;
+          r.gate = { x: Math.round(this._pond.x - (GATE_W * gs) / 2), y: Math.round(gb - GATE_H * gs), s: gs, w: Math.round(GATE_W * gs), h: Math.round(GATE_H * gs), baseY: Math.round(gb), cx: Math.round(this._pond.x) };
+        }
         if (this.sTower) { this._st = r.tower; out.push({ x: r.tower.x, y: r.tower.y, w: r.tower.w, h: r.tower.h }); }
-        if (this.sGate) { this._sgt = r.gate; this._pond = r.pond; out.push({ x: r.gate.x, y: r.gate.y, w: r.gate.w, h: r.gate.h }); }
+        if (this.sGate) { this._sgt = r.gate; out.push({ x: r.gate.x, y: r.gate.y, w: r.gate.w, h: r.gate.h }); }
       }
       return out;
     };
@@ -5734,14 +5742,16 @@ function installSecrets(PF) {
       const g = game._sgt;
       const vx = g.x + g.s * 40;
       const vy = g.y + g.s * 40;
-      let far = Math.max(90, vx - Math.min(game.cw * 0.78, game.cw - 120));
+      const side = vx > game.cw * 0.5 ? -1 : 1; // врата справа: кит плывёт влево, врата слева: вправо
+      const span = Math.min(game.cw * 0.78, game.cw - 120);
+      const far = side < 0 ? Math.max(90, vx - span) : Math.min((game._ax1 || game.cw) - 60, vx + span);
       const yHigh = (game._dg ? game._dg.top : 60) + 56 * Math.max(1, g.s);
       const out = Math.sin(Math.PI * u);
       const wave = Math.sin(u * Math.PI * 4) * 30 * Math.max(1, g.s) * out;
       return {
         x: vx + (far - vx) * out,
         y: Math.max(yHigh, vy + (yHigh - vy) * Math.min(1, out * 1.15)) + wave,
-        dir: u < 0.5 ? -1 : 1,
+        dir: u < 0.5 ? side : -side,
         vx, vy,
       };
     };
@@ -5926,11 +5936,17 @@ function installSecrets(PF) {
       const A = towerArt();
       const oy = Math.round((1 - rise) * (g.h + 10));
       ctx.save();
+      ctx.globalAlpha = rise;
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(g.cx, g.baseY - 2 * g.s, 34 * g.s, 7 * g.s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.beginPath();
       ctx.rect(0, 0, this.cw, g.baseY);
       ctx.clip();
-      // тень на траве
       ctx.drawImage(A.canvas, g.x, g.y + oy, g.w, g.h);
       ctx.restore();
       if (s && rise < 1) dust(ctx, g.x, g.w, g.baseY, Math.max(1, g.s), now);
@@ -5998,17 +6014,18 @@ function installSecrets(PF) {
       if (rise <= 0) return;
       const A = gateArt();
       const oy = Math.round((1 - rise) * (g.h + 10));
-      // рябь на воде вокруг основания
+      // тень и магический круг на земле вокруг основания
       ctx.save();
-      ctx.strokeStyle = 'rgba(200,240,255,0.55)';
+      ctx.globalAlpha = rise;
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(g.cx, g.baseY - 2 * g.s, 38 * g.s, 8 * g.s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(127,252,255,${(0.3 + 0.2 * Math.sin(now / 500)) * rise})`;
       ctx.lineWidth = 2;
-      for (let i = 0; i < 3; i++) {
-        const u = ((now / 2200 + i / 3) % 1);
-        ctx.globalAlpha = (1 - u) * 0.6 * rise;
-        ctx.beginPath();
-        ctx.ellipse(g.cx, g.baseY - 4 * g.s, (30 + u * 40) * g.s, (7 + u * 9) * g.s, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      ctx.beginPath();
+      ctx.ellipse(g.cx, g.baseY - 3 * g.s, 44 * g.s, 10 * g.s, 0, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -6211,7 +6228,7 @@ function installSecrets(PF) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.translate(Math.round(wx), Math.round(wy));
-        ctx.scale(-wd, 1); // рисунок смотрит вправо
+        ctx.scale(wd, 1); // рисунок смотрит вправо
         // свечение вокруг кита
         const gr = ctx.createRadialGradient(0, 0, 10, 0, 0, WHALE_W * 0.7 * ws);
         gr.addColorStop(0, 'rgba(127,200,255,0.28)');
