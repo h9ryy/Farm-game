@@ -3255,7 +3255,7 @@ class PixelFarm {
     });
     ctx.globalAlpha = 1;
     ctx.restore();
-    this.drawWinBanner();
+    // Надпись «ИГРА ПРОЙДЕНА» убрана: после колеса есть секретные здания, игра продолжается (drawWinBanner оставлен на случай возврата)
   }
 
   drawWinBanner() {
