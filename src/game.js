@@ -14,6 +14,7 @@ const LEVEL_CHESTS = [21, 24];
 const MAX_LEVEL = LEVEL_XP.length - 1;
 // Перед выпуском игры поставь false: отключит служебные адреса ?reset и ?win
 const DEV_TOOLS = true;
+const AD_BONUS_SECONDS = 60; // длительность бонуса за рекламу (x2 доход + автосбор)
 const MAX_SPAN = 8;   // ферму можно строить в любую сторону, но рамка вокруг всего не больше 8x8 клеток
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
 const BASE = 96;      // базовый размер грядки при рисовании (дальше масштабируется)
@@ -1969,7 +1970,7 @@ class PixelFarm {
     if (plot.state === 'growing') {
       if ((plot.taps || 0) < GROW_TAP_MAX) {
         plot.taps = (plot.taps || 0) + 1;
-        const coin = this.level;
+        const coin = this.level * (this.adBonusActive() ? 2 : 1);
         this.coins += coin;
         this.stats.earned += coin;
         sound.playTone(760, 'triangle', 0.05, 0.08);
@@ -2010,7 +2011,7 @@ class PixelFarm {
     plot.plantedAt = 0;
     plot.ripeAt = 0;
     const golden = this.hasBuilding('scarecrow') && Math.random() < BUILDING_SETTINGS.goldenChance * this.bpow('scarecrow');
-    const amount = (golden ? 5 : 1) * (this.wheelActive() ? BUILDING_SETTINGS.wheelMult : 1);
+    const amount = (golden ? 5 : 1) * (this.wheelActive() ? BUILDING_SETTINGS.wheelMult : 1) * (this.adBonusActive() ? 2 : 1);
     this.inventory[crop.id] += amount;
     this.stats.harvested += 1;
     this.xp += Math.round(this.xpOf(crop) * this.xpMult());
@@ -2261,6 +2262,8 @@ class PixelFarm {
       if (el) el.innerHTML = `<img class="btn-ico" alt="" src="${iconUrl(name)}">`;
     });
     document.getElementById('sellBtn').addEventListener('click', () => this.sellAll());
+    document.getElementById('adBtn').addEventListener('click', () => this.watchAd());
+    this.adRefresh();
     document.getElementById('placeCancel').addEventListener('click', () => this.cancelPlacing());
     document.getElementById('popupBtn').addEventListener('click', () => {
       const cb = this._popupCb;
@@ -2796,6 +2799,76 @@ class PixelFarm {
     return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   }
 
+  // ---------- Бонус «x2 Доход + Автосбор» за рекламу с наградой ----------
+  // Бонус включается только в onRewarded и длится AD_BONUS_SECONDS; в сохранение не пишется.
+  adLang() {
+    return String(sdk.lang || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  }
+
+  adBonusActive() {
+    return !!this.adBonusUntil && Date.now() < this.adBonusUntil;
+  }
+
+  adText() {
+    const ru = this.adLang() === 'ru';
+    if (this.adBonusActive()) {
+      const left = Math.ceil((this.adBonusUntil - Date.now()) / 1000);
+      return ru ? `x2 ДОХОД ${left}с` : `x2 INCOME ${left}s`;
+    }
+    if (this.adBusy) return ru ? '🎬 ЖДИТЕ…' : '🎬 WAIT…';
+    return ru ? '🎬 x2 ДОХОД' : '🎬 x2 INCOME';
+  }
+
+  // Обновляет подпись и блокировку кнопки (только если что-то изменилось)
+  adRefresh() {
+    const btn = document.getElementById('adBtn');
+    if (!btn) return;
+    const active = this.adBonusActive();
+    const text = this.adText();
+    if (btn.textContent !== text) btn.textContent = text;
+    btn.disabled = active || !!this.adBusy;
+    btn.classList.toggle('active', active);
+  }
+
+  // Каждый кадр: следим за таймером и в конце возвращаем x1 и обычный сбор
+  adTick() {
+    if (this.adBonusUntil && !this.adBonusActive()) {
+      this.adBonusUntil = 0;
+      this.addFloatingText(this.cw / 2, this.ch / 2, this.adLang() === 'ru' ? 'БОНУС ЗАКОНЧИЛСЯ' : 'BONUS OVER', '#ffffff', 14);
+    }
+    this.adRefresh();
+  }
+
+  watchAd() {
+    if (this.adBusy || this.adBonusActive()) return;
+    this.adBusy = true;
+    this.adRefresh();
+    const done = () => {
+      this.adBusy = false;
+      this.adRefresh();
+    };
+    sdk.showRewarded({
+      onOpen: () => sound.setPaused(true),
+      onRewarded: () => {
+        this.adBonusUntil = Date.now() + AD_BONUS_SECONDS * 1000;
+        sound.playUnlock();
+        this.addFloatingText(this.cw / 2, this.ch / 2, this.adLang() === 'ru' ? 'x2 ДОХОД + САМ СОБИРАЕТ!' : 'x2 INCOME + AUTO-HARVEST!', '#ffd23f', 16);
+        this.adRefresh();
+      },
+      onClose: () => {
+        if (!document.hidden) sound.setPaused(false);
+        done();
+      },
+      onError: () => {
+        if (!document.hidden) sound.setPaused(false);
+        done();
+        this.addFloatingText(this.cw / 2, this.ch / 2, this.adLang() === 'ru' ? 'РЕКЛАМА НЕДОСТУПНА' : 'AD UNAVAILABLE', '#ff8a8a', 12);
+      },
+    });
+    // заглушка без SDK сразу выдала награду и onClose не вызовет
+    if (this.adBonusActive()) done();
+  }
+
   collectAllRipe() {
     let n = 0;
     this.plots.forEach((plot) => {
@@ -2914,6 +2987,8 @@ class PixelFarm {
     this.updateFireworks(dt);
     const now = Date.now();
     const delay = this.autoDelay();
+    this.adTick();
+    const adBonus = this.adBonusActive();
     this.updateBuildings(dt);
 
     this.plots.forEach((plot) => {
@@ -2924,11 +2999,11 @@ class PixelFarm {
           plot.ripeAt = now;
           if (!plot.premium) sound.playTone(520, 'sine', 0.08, 0.08);
         }
-      } else if (plot.state === 'ripe' && (delay !== null || plot.premium)) {
-        // Автосбор
+      } else if (plot.state === 'ripe' && (delay !== null || plot.premium || adBonus)) {
+        // Автосбор (при бонусе за рекламу собираем сразу, как только созрело)
         if (!plot.ripeAt) {
           plot.ripeAt = now;
-        } else if (now - plot.ripeAt >= (plot.premium ? 1000 : delay * 1000)) {
+        } else if (now - plot.ripeAt >= (plot.premium ? 1000 : adBonus ? 0 : delay * 1000)) {
           const { px, py } = this.plotPos(plot);
           this.harvestPlot(plot, px + this.tile / 2, py + this.tile / 2, true);
         }

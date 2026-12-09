@@ -45,6 +45,29 @@ export class YandexSDK {
     } catch (e) {}
   }
 
+  // Реклама с наградой. callbacks: onOpen, onRewarded, onClose, onError.
+  // Без SDK (локальный тест) награда выдаётся сразу по клику, чтобы можно было проверить механику.
+  showRewarded(cb) {
+    const adv = this.ysdk && this.ysdk.adv;
+    if (!adv || typeof adv.showRewardedVideo !== 'function') {
+      console.log('[SDK] no ysdk -> rewarded stub: reward is granted immediately');
+      if (cb.onRewarded) cb.onRewarded();
+      return;
+    }
+    try {
+      adv.showRewardedVideo({
+        callbacks: {
+          onOpen: () => cb.onOpen && cb.onOpen(),
+          onRewarded: () => cb.onRewarded && cb.onRewarded(),
+          onClose: () => cb.onClose && cb.onClose(),
+          onError: (e) => cb.onError && cb.onError(e),
+        },
+      });
+    } catch (e) {
+      if (cb.onError) cb.onError(e);
+    }
+  }
+
   async saveData(data) {
     try {
       localStorage.setItem('pixel_farm_save', JSON.stringify(data));

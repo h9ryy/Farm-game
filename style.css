@@ -93,6 +93,7 @@ html, body {
 .pixel-btn:active { transform: translate(2px, 2px); }
 
 .sell-btn {
+  min-width: 190px;
   background: #ffb703;
   color: #4a2800;
   box-shadow: inset -4px -4px 0 #d48b00, inset 4px 4px 0 #ffea9f, 0 4px 8px rgba(0, 0, 0, 0.15);
@@ -104,6 +105,16 @@ html, body {
   align-items: center;
   justify-content: center;
 }
+
+.sell-btn.ad-btn {
+  background: #7bed9f;
+  box-shadow: inset -4px -4px 0 #2fa862, inset 4px 4px 0 #c8f7dc, 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+.sell-btn.ad-btn.active { background: #ffd23f; animation: shopPulse 0.9s infinite alternate; }
+.ad-btn:disabled { cursor: default; opacity: 0.85; }
+.ad-btn:disabled:not(.active) { filter: grayscale(0.6); }
+.ad-btn:disabled:active { transform: none; }
+.ad-btn + .sell-btn { margin-left: 0; }
 
 .shop-btn {
   background: #fff8e7;
@@ -631,6 +642,7 @@ html, body {
   .hud-actions .pixel-btn { border-width: max(2px, calc(var(--u) * 0.35)); }
   .shop-btn { padding: calc(var(--u) * 0.3) calc(var(--u) * 1); font-size: calc(var(--u) * 2.4); box-shadow: inset -2px -2px 0 #e6d3af, inset 2px 2px 0 #ffffff; }
   .sell-btn { min-width: calc(var(--u) * 19); font-size: calc(var(--u) * 1.5); padding: calc(var(--u) * 0.4) calc(var(--u) * 1.1); box-shadow: inset -2px -2px 0 #d48b00, inset 2px 2px 0 #ffea9f; }
+  .sell-btn.ad-btn { box-shadow: inset -2px -2px 0 #2fa862, inset 2px 2px 0 #c8f7dc; }
 
   /* задание: тонкая полоска в одну строку: текст, полоса, счёт, награда */
   .quest-box {
