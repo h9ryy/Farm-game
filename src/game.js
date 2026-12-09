@@ -5303,6 +5303,16 @@ function installSecrets(PF) {
       } else {
         this._dg = null;
         this._pond = null;
+        // пруд с самого начала стоит слева, где потом появятся Звёздные врата (гора дракона его не двигает)
+        if (w >= h) {
+          const g0 = geom(w, h, horizon, top, gy, tile);
+          const S0 = this.sceneS || 1;
+          const pry0 = Math.round(clamp(Math.ceil(w / S0) * 0.07, 48, 120) * S0 * 0.55);
+          const pp0 = perchPoint(g0, 1);
+          this._pond = { x: g0.x + g0.mw / 2, y: Math.max(pp0.y - g0.drop - 71 * g0.pd - 6 - (pry0 + 8), horizon + pry0 + 14) };
+          const prx0 = pry0 / 0.55 + 14;
+          out.push({ x: this._pond.x - prx0, y: this._pond.y - pry0 - 12, w: prx0 * 2, h: pry0 * 2 + 24 });
+        }
       }
       this._st = null;
       this._sgt = null;
