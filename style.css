@@ -473,7 +473,7 @@ html, body {
 
 /* ---------- ТЕЛЕФОН ЛЁЖА (низкий широкий экран): панель сверху, семена справа сеткой ---------- */
 @media (max-height: 560px) and (orientation: landscape) {
-  :root { --u: max(4.5px, min(1.9vh, 0.82vw)); --seed-w: calc(var(--u) * 28); }
+  :root { --u: max(4.5px, min(1.9vh, 0.82vw)); --seed-w: calc(var(--u) * 23); }
 
   .hud-top {
     top: max(calc(var(--u) * 0.8), env(safe-area-inset-top));
@@ -612,7 +612,7 @@ html, body {
    Блок добавлен в конец и перекрывает правила выше. Чтобы вернуть как было, удали его целиком.
    ===================================================================== */
 @media (max-height: 560px) and (orientation: landscape) {
-  :root { --seed-w: calc(var(--u) * 24); }
+  :root { --seed-w: calc(var(--u) * 20); }
 
   .hud-top { top: max(calc(var(--u) * 0.5), env(safe-area-inset-top)); gap: calc(var(--u) * 0.4); }
   .hud-row { gap: calc(var(--u) * 0.4); }
@@ -662,7 +662,7 @@ html, body {
 }
 
 @media (max-height: 340px) and (orientation: landscape) {
-  :root { --seed-w: calc(var(--u) * 31); }
+  :root { --seed-w: calc(var(--u) * 26); }
 }
 
 /* Звёзды уровня здания в магазине: получено = жёлтая, остальные серые */

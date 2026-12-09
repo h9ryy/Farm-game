@@ -1739,8 +1739,9 @@ class PixelFarm {
     root.setProperty('--bar-h', `${side ? 0 : barEl.offsetHeight}px`);
 
     const ax0 = 12 + (this._dragonLeft || 0); // слева место под секретную гору (если куплена)
-    const ax1 = w - right;
-    this._ax1 = ax1; // правая граница поля (до панели семян)
+    const edge = w - right; // правый край экрана до панели семян
+    const ax1 = edge - (this.secretRight ? this.secretRight(w, h, edge) : 0); // поле не заходит под башню
+    this._ax1 = edge;
     const ay0 = top;
     const ay1 = h - bottom;
     const availW = Math.max(60, ax1 - ax0);
@@ -1771,7 +1772,7 @@ class PixelFarm {
     // (стоя выше и уже, лёжа шире и ниже), тогда клетки получаются крупнее
     if (touchLike) {
       this.spanW = 10; // на телефоне ферма до 10 клеток в ширину
-      this.spanH = 7;  // и до 7 в высоту (меньше число = крупнее грядки)
+      this.spanH = 6;  // и до 6 в высоту (меньше число = крупнее грядки; у кого уже 7 рядов — остаются, но не достраиваются)
     } else {
       this.spanW = MAX_SPAN;
       this.spanH = MAX_SPAN;
@@ -1807,7 +1808,7 @@ class PixelFarm {
     // Места зданий на экране: деревья и камни фона там не рисуем, здания стоят на чистой траве
     const bt = autoTile + gap;
     this.sceneBlock = this.buildings.map((b) => ({ x: gx + (b.x - minX) * bt, y: gy + (b.y - minY) * bt, w: autoTile, h: autoTile }))
-      .concat(this.dragonBlock ? this.dragonBlock(w, h, horizon, top, gy, autoTile, ax1) : []);
+      .concat(this.dragonBlock ? this.dragonBlock(w, h, horizon, top, gy, autoTile, edge) : []);
     const key = `${w}x${h}x${this.dpr}x${horizon}x${this.sceneS}x` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
     if (key !== this.sceneryKey) {
       this.sceneryKey = key;
@@ -5201,6 +5202,15 @@ function installSecrets(PF) {
       const h = wrap.clientHeight;
       this._dragonLeft = this.dragon && w >= h ? Math.round(mountainLeft(w) + mountainStrip(w) * 0.7) : 0;
       return baseResize.call(this, snap);
+    };
+
+    // Ширина полосы справа под башню (только лёжа и только если башня куплена)
+    P.secretRight = function (w, h, edge) {
+      if (!this.sTower || w < h) return 0;
+      const big = w >= 1000 && h >= 680;
+      const tw = TOWER_W * (big ? 2 : 1);
+      const cx = Math.min(w * 0.895, edge - tw / 2 + 2);
+      return Math.max(0, Math.round(edge - (cx - tw / 2) + 8));
     };
 
     // Вызывается из resize(): запоминает место зданий и сообщает фону, где деревья рисовать нельзя
