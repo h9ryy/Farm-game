@@ -1059,8 +1059,9 @@ class PixelFarm {
         const key = `${x},${y}`;
         if (taken.has(key) || seen.has(key)) return;
         seen.add(key);
-        if (Math.max(maxX, x) - Math.min(minX, x) + 1 > (this.spanW || MAX_SPAN)) return;
-        if (Math.max(maxY, y) - Math.min(minY, y) + 1 > (this.spanH || MAX_SPAN)) return;
+        // старая ферма больше лимита (например 7 рядов при лимите 6) остаётся, внутри неё строить можно, расти нельзя
+        if (Math.max(maxX, x) - Math.min(minX, x) + 1 > Math.max(this.spanW || MAX_SPAN, maxX - minX + 1)) return;
+        if (Math.max(maxY, y) - Math.min(minY, y) + 1 > Math.max(this.spanH || MAX_SPAN, maxY - minY + 1)) return;
         slots.push({ x, y });
       });
     });

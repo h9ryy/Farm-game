@@ -131,8 +131,12 @@ function layoutOk(game, plots, buildings) {
   const cells = [...plots, ...buildings];
   const xs = cells.map((c) => c.x);
   const ys = cells.map((c) => c.y);
-  if (Math.max(...xs) - Math.min(...xs) + 1 > (game.spanW || MAX_SPAN)) return false;
-  if (Math.max(...ys) - Math.min(...ys) + 1 > (game.spanH || MAX_SPAN)) return false;
+  // Рамка не больше лимита; старая ферма больше лимита (7 рядов при лимите 6) остаётся, но не растёт
+  const cur = [...game.plots, ...game.buildings];
+  const curW = cur.length ? Math.max(...cur.map((c) => c.x)) - Math.min(...cur.map((c) => c.x)) + 1 : 0;
+  const curH = cur.length ? Math.max(...cur.map((c) => c.y)) - Math.min(...cur.map((c) => c.y)) + 1 : 0;
+  if (Math.max(...xs) - Math.min(...xs) + 1 > Math.max(game.spanW || MAX_SPAN, curW)) return false;
+  if (Math.max(...ys) - Math.min(...ys) + 1 > Math.max(game.spanH || MAX_SPAN, curH)) return false;
   const maxRow = Math.max(...plots.map((c) => c.y));
   const meanX = plots.reduce((a, c) => a + c.x, 0) / plots.length;
   const gate = plots.filter((c) => c.y === maxRow).reduce((a, c) => (Math.abs(c.x - meanX) < Math.abs(a.x - meanX) ? c : a));
