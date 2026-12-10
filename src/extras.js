@@ -124,10 +124,7 @@ function layoutOk(game, plots, buildings) {
     });
   }
   if (seen.size !== plots.length) return false;
-  for (const b of buildings) {
-    const touch = plots.filter((p) => Math.abs(p.x - b.x) + Math.abs(p.y - b.y) === 1).length;
-    if (touch !== 1) return false;
-  }
+  // Здание без грядки рядом не мешает переносу: после переноса оно само встанет на новое место (relocateBuildings)
   const cells = [...plots, ...buildings];
   const xs = cells.map((c) => c.x);
   const ys = cells.map((c) => c.y);
@@ -323,6 +320,8 @@ export function installExtras(PF) {
     const obj = m.kind === 'plot' ? m.plot : m.building;
     obj.x = x;
     obj.y = y;
+    // Перенесли грядку, рядом с которой стояло здание: здание само переезжает к ближайшей подходящей грядке
+    if (m.kind === 'plot') this.relocateBuildings();
     this.moving = null;
     this.placing = false;
     this.upgrading = false;
