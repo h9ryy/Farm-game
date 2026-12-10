@@ -3,7 +3,7 @@ import { sdk } from './sdk.js';
 import { installExtras } from './extras.js';
 import { installFruitIcons } from './fruiticons.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
-import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES, SECRET_BUILDING, SECRET_TOWER, SECRET_GATE } from './data.js';
+import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES, SECRET_BUILDING, SECRET_TOWER, SECRET_GATE, DECOR, DECOR_XP } from './data.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
@@ -772,6 +772,7 @@ class PixelFarm {
     this.sparks = []; // искры взрывов
     this.winT = -1; // сколько секунд идёт экран «Игра пройдена» (-1 = не идёт)
     this.gameWon = false;
+    this.decor = []; // купленный декор (id)
     this.hoveredPlot = null;
     this.lastTime = performance.now();
 
@@ -2143,6 +2144,25 @@ class PixelFarm {
     this.saveGame();
   }
 
+  // Покупка декора: только красота, ставится сам (место выбирает installDecor)
+  buyDecor(id) {
+    const d = DECOR.find((x) => x.id === id);
+    if (!d || this.decor.includes(id) || this.level < d.levelReq) return;
+    if (this.coins < d.cost) {
+      sound.playClick();
+      return;
+    }
+    this.coins -= d.cost;
+    this.decor.push(id);
+    this.buzz(30);
+    sound.playUnlock();
+    this._shopKey = '';
+    this.resize();
+    this.addFloatingText(this.cw / 2, this.ch / 2, 'ДЕКОР ПОСТАВЛЕН!', '#7bed9f', 14);
+    this.updateUI();
+    this.saveGame();
+  }
+
   // ---------- ИНТЕРФЕЙС (HTML) ----------
   // Рисуем спрайты мифических плодов один раз при запуске
   buildSprites() {
@@ -2341,6 +2361,7 @@ class PixelFarm {
       else if (id === 'goldup') this.startGolden();
       else if (id === 'mythup') this.startMythic();
       else if (id.startsWith('bl:')) this.upgradeBuilding(id.slice(3));
+      else if (id.startsWith('dc:')) this.buyDecor(id.slice(3));
       else if (id.startsWith('b:')) this.startPlacingBuilding(id.slice(2));
       else this.buyUpgrade(id);
     });
@@ -2354,7 +2375,7 @@ class PixelFarm {
 
     // Перерисовываем только если что-то изменилось, чтобы не сбивать нажатия
     const tab = this._shopTab || 'plots';
-    const key = JSON.stringify([this.coins, this.upgrades, this.plots.map((p) => this.plotTier(p)).join(''), this.buildings.map((q) => q.lvl || 1).join(''), this.level, tab]);
+    const key = JSON.stringify([this.coins, this.upgrades, this.plots.map((p) => this.plotTier(p)).join(''), this.buildings.map((q) => q.lvl || 1).join(''), this.level, tab, this.decor.length]);
     if (key === this._shopKey) return;
     this._shopKey = key;
 
@@ -2457,13 +2478,25 @@ class PixelFarm {
           u.id, can, max || lockedUp, max ? 'МАКС' : lockedUp ? `УР.${u.levelReq}` : '💰' + this.fmtNum(cost), lockedUp ? 'locked' : '');
       }).join('');
 
+    // Вкладка «Декор»: только красота, открывается по уровням
+    let canDec = false;
+    const decorHtml = DECOR.map((d) => {
+      if (!this.shopIcons['d:' + d.id]) this.shopIcons['d:' + d.id] = this.decorIcon ? this.decorIcon(d.id) : '';
+      const owned = this.decor.includes(d.id);
+      const locked = this.level < d.levelReq;
+      const can = !owned && !locked && this.coins >= d.cost;
+      if (can) canDec = true;
+      const label = owned ? 'ЕСТЬ' : locked ? `УР.${d.levelReq}` : '💰' + this.fmtNum(d.cost);
+      return card(ico('d:' + d.id), d.name, d.desc, owned ? 'Стоит на ферме, даёт немного опыта' : locked ? `Открывается с ${d.levelReq} уровня` : 'Даёт немного опыта', 'dc:' + d.id, can, owned || locked, label, owned ? 'built' : locked ? 'locked' : '');
+    }).join('');
+
     // Вкладки с красной меткой, если на ней можно что-то купить
-    const marks = { plots: canReg || canGold, buildings: canBld, upgrades: canUps };
-    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' Грядки'], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' Здания'], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' Улучшения']];
+    const marks = { plots: canReg || canGold, buildings: canBld, upgrades: canUps, decor: canDec };
+    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' Грядки'], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' Здания'], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' Улучшения'], ['decor', this.shopIcon('d:flowers', 'tab-ico') + ' Декор']];
     const tabsHtml = '<div class="shop-tabs">' + tabs.map(([id, label]) =>
       `<button class="shop-tab ${tab === id ? 'active' : ''} ${marks[id] ? 'alert' : ''}" data-tab="${id}">${label}</button>`).join('') + '</div>';
 
-    list.innerHTML = tabsHtml + { plots: plotsHtml, buildings: bldHtml, upgrades: upsHtml }[tab];
+    list.innerHTML = tabsHtml + { plots: plotsHtml, buildings: bldHtml, upgrades: upsHtml, decor: decorHtml }[tab];
   }
 
   updateUI() {
@@ -2573,6 +2606,7 @@ class PixelFarm {
       tutorialDone: this.tutorialDone,
       won: this.gameWon,
       dragon: this.dragonSave ? this.dragonSave() : null,
+      decor: this.decor,
       promoted: true,
       plots: this.plots.map((p) => ({
         x: p.x,
@@ -2641,6 +2675,7 @@ class PixelFarm {
       }
       this.gameWon = !!saved.won || this.hasBuilding('wheel');
       if (this.restoreDragon) this.restoreDragon(saved);
+      this.decor = Array.isArray(saved.decor) ? saved.decor.filter((id) => DECOR.some((d) => d.id === id)) : [];
       this.tutorialDone = !!saved.tutorialDone;
       if (Array.isArray(saved.plots)) {
         // Старые координаты грядок из версии 2 (по номеру)
@@ -6415,9 +6450,217 @@ function installSecrets(PF) {
     };
 }
 
+// ======================= ДЕКОР =======================
+// Только красота: скамейка, клумба, фонарь и т.д. Покупается во вкладке «Декор», ставится само вокруг фермы.
+// Места считаются в resize() по свободной траве: не заходят на гору, пруд, башню, панель семян, тропинку и здания.
+// Если на маленьком экране места не хватило, вещь просто не рисуется (покупка остаётся).
+function installDecor(PF) {
+  const P = PF.prototype;
+  const ART = {
+    bench(R) {
+      R(1, 5, 14, 2, '#a0642a'); R(1, 5, 14, 1, '#d9a15f');
+      R(0, 8, 16, 2, '#b9763a'); R(0, 8, 16, 1, '#e0ad6c');
+      R(2, 7, 2, 1, '#5a3416'); R(12, 7, 2, 1, '#5a3416');
+      R(2, 10, 2, 5, '#5a3416'); R(12, 10, 2, 5, '#5a3416');
+      R(0, 10, 16, 1, '#8a5528');
+    },
+    flowers(R) {
+      R(0, 12, 16, 3, '#9a9a9a'); R(0, 12, 16, 1, '#cfcfcf'); R(0, 14, 16, 1, '#6e6e6e');
+      R(1, 10, 14, 2, '#6b4423');
+      [[3, 7, '#ff5a5a'], [7, 5, '#ffd23f'], [11, 7, '#c56bff'], [5, 9, '#ff8fc7'], [9, 9, '#5ab8ff'], [13, 9, '#ff5a5a']].forEach(([x, y, c]) => {
+        R(x, y + 1, 1, 10 - y, '#3f8f45');
+        R(x - 1, y, 3, 1, c); R(x, y - 1, 1, 3, c); R(x, y, 1, 1, '#fff3a0');
+      });
+    },
+    mailbox(R) {
+      R(7, 8, 2, 7, '#6b4a2a'); R(5, 14, 6, 1, '#4a3118');
+      R(3, 3, 10, 6, '#3a6fd0'); R(3, 3, 10, 1, '#6f9fff'); R(3, 8, 10, 1, '#25498f');
+      R(11, 4, 2, 4, '#25498f'); R(4, 5, 5, 1, '#1d3a70');
+      R(13, 0, 1, 5, '#8a1f1f'); R(14, 0, 2, 2, '#e33b3b');
+    },
+    birdhouse(R) {
+      R(7, 10, 2, 5, '#6b4a2a'); R(5, 14, 6, 1, '#4a3118');
+      R(3, 6, 10, 5, '#d9a15f'); R(3, 6, 10, 1, '#f0c387'); R(3, 10, 10, 1, '#a8733a');
+      R(2, 5, 12, 1, '#c0392b'); R(3, 4, 10, 1, '#c0392b'); R(4, 3, 8, 1, '#d9503f'); R(5, 2, 6, 1, '#d9503f');
+      R(7, 7, 2, 2, '#2a1a0a'); R(7, 10, 2, 1, '#6b4a2a');
+      R(11, 0, 3, 2, '#3a8fd0'); R(14, 0, 1, 1, '#ffb703'); R(11, 0, 1, 1, '#9fd8ff'); R(10, 1, 1, 1, '#2a6fa0');
+    },
+    lantern(R) {
+      R(7, 6, 2, 9, '#2d2d3a'); R(5, 13, 6, 2, '#2d2d3a'); R(5, 13, 6, 1, '#4a4a5c');
+      R(4, 1, 8, 1, '#2d2d3a'); R(6, 0, 4, 1, '#2d2d3a'); R(4, 5, 8, 1, '#2d2d3a');
+      R(5, 2, 6, 3, '#ffe27a'); R(6, 3, 4, 1, '#fff6c0'); R(4, 2, 1, 3, '#2d2d3a'); R(11, 2, 1, 3, '#2d2d3a');
+    },
+    flags(R) {
+      R(0, 3, 1, 12, '#6b4a2a'); R(15, 3, 1, 12, '#6b4a2a'); R(0, 2, 2, 1, '#8a6a3a'); R(14, 2, 2, 1, '#8a6a3a');
+      const cols = ['#ff5a5a', '#ffd23f', '#5ab8ff', '#7bed9f', '#ff8fc7'];
+      for (let x = 1; x < 15; x++) R(x, 3 + Math.round(Math.sin(((x - 1) / 13) * Math.PI) * 2), 1, 1, '#4a3118');
+      [2, 4, 6, 8, 10, 12].forEach((x, i) => {
+        const y = 3 + Math.round(Math.sin(((x - 1) / 13) * Math.PI) * 2) + 1;
+        R(x, y, 2, 1, cols[i % 5]); R(x, y + 1, 2, 1, cols[i % 5]); R(x, y + 2, 1, 1, cols[i % 5]);
+      });
+    },
+    fountain(R) {
+      R(1, 11, 14, 4, '#9aa3ad'); R(1, 11, 14, 1, '#d5dce3'); R(1, 14, 14, 1, '#6e7782');
+      R(2, 10, 12, 2, '#4fb3f5'); R(3, 10, 4, 1, '#9fd8ff');
+      R(7, 5, 2, 6, '#b8c0c8'); R(5, 5, 6, 1, '#d5dce3'); R(6, 4, 4, 1, '#4fb3f5');
+    },
+    tree(R) {
+      R(7, 13, 2, 2, '#6b4a2a');
+      const tier = (y, ws) => ws.forEach((w, i) => { R(8 - w / 2, y + i, w, 1, '#2e8b4a'); R(8 - w / 2, y + i, 1, 1, '#4fbf6a'); });
+      tier(2, [2, 4, 6]); tier(5, [4, 6, 8, 10]); tier(9, [6, 8, 10, 12]);
+      R(7, 0, 2, 2, '#ffd23f'); R(7, 0, 1, 1, '#fff3a0');
+    },
+  };
+  const sprites = {};
+  const spr = (id) => {
+    if (!sprites[id]) {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const g = c.getContext('2d');
+      ART[id]((x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); });
+      sprites[id] = c;
+    }
+    return sprites[id];
+  };
+  P.decorIcon = function (id) { return spr(id).toDataURL(); };
+
+  // Пассивный опыт: каждая вещь раз в DECOR_XP.seconds даёт чуть-чуть опыта (работает и если вещь не поместилась на экране)
+  const baseUpdate = P.update;
+  P.update = function (dt) {
+    baseUpdate.call(this, dt);
+    if (!this.decor || this.decor.length === 0) return;
+    this._decorXpT = (this._decorXpT || 0) + Math.min(dt, 1);
+    if (this._decorXpT < DECOR_XP.seconds) return;
+    this._decorXpT -= DECOR_XP.seconds;
+    const per = Math.max(1, Math.round(this.xpPerHarvest() * DECOR_XP.harvests));
+    const levelBefore = this.level;
+    this.xp += per * this.decor.length;
+    const u = this.tile + this.gap;
+    const k = Math.max(1, Math.round((this.tile * 0.85) / 16));
+    (this._decorSpots || []).forEach((p) => {
+      this.addFloatingText(this.gridX + p.ox * u + 8 * k, this.gridY + p.oy * u, `+${per} ⭐`, '#9fe6ff', 9);
+    });
+    this.checkLevelUp(levelBefore);
+    this.updateUI();
+  };
+
+  // Пересчёт мест: после обычного resize, когда известны ферма и занятые места
+  const baseResize = P.resize;
+  P.resize = function (snap) {
+    const r = baseResize.call(this, snap);
+    try { this.decorLayout(); } catch (e) { this._decorSpots = []; }
+    return r;
+  };
+
+  P.decorLayout = function () {
+    this._decorSpots = [];
+    const T = this.target;
+    const fb = this.farmBox;
+    if (!T || !fb || !this.decor || this.decor.length === 0 || this.plots.length === 0) return;
+    const t = T.tile;
+    const gap = Math.round(t * 0.12);
+    const u = t + gap;
+    const X0 = T.gridX + (fb.minX - this.minX) * u;
+    const Y0 = T.gridY + (fb.minY - this.minY) * u;
+    const FW = fb.cols * u - gap;
+    const FH = fb.rows * u - gap;
+    const k = Math.max(1, Math.round((t * 0.85) / 16));
+    const s = 16 * k;
+    const m = Math.round(t * 0.55);
+
+    // Занятые места: горы, пруд, башня, здания, панели интерфейса, тропинка
+    const cr = this.canvas.getBoundingClientRect();
+    const obs = (this.sceneBlock || []).map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h }));
+    const dom = (el) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) obs.push({ x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height });
+    };
+    dom(document.querySelector('.hud-top'));
+    dom(document.getElementById('seedBar'));
+    const maxRow = Math.max(...this.plots.map((c) => c.y));
+    const meanX = this.plots.reduce((a, c) => a + c.x, 0) / this.plots.length;
+    const bottoms = this.plots.filter((c) => c.y === maxRow);
+    const gc = bottoms.reduce((a, c) => (Math.abs(c.x - meanX) < Math.abs(a.x - meanX) ? c : a));
+    const gateX = T.gridX + (gc.x - this.minX) * u + t / 2;
+    obs.push({ x: gateX - t * 0.5 - 6, y: Y0 + FH - u, w: t + 12, h: this.ch });
+
+    // Места: слева и справа от фермы, потом снизу по краям
+    const fy = (f) => Math.round(Y0 + f * (FH - s));
+    const L = Math.round(X0 - m - s);
+    const R = Math.round(X0 + FW + m);
+    const by = Math.round(Y0 + FH + m * 0.6);
+    const bx = (f) => Math.round(X0 + f * (FW - s));
+    const slots = [
+      [L, fy(0.1)], [R, fy(0.1)], [L, fy(0.6)], [R, fy(0.6)], [L, fy(0.35)], [R, fy(0.35)], [L, fy(0.88)], [R, fy(0.88)],
+      [bx(0.02), by], [bx(0.98), by], [bx(0.22), by], [bx(0.78), by],
+    ];
+    const right = this._ax1 || this.cw;
+    const free = ([x, y]) => x >= 4 && y >= 4 && x + s <= right - 4 && y + s <= this.ch - 4 &&
+      !obs.some((q) => x - 4 < q.x + q.w && x + s + 4 > q.x && y - 4 < q.y + q.h && y + s + 4 > q.y);
+    const taken = new Set();
+    DECOR.forEach((d, i) => {
+      if (!this.decor.includes(d.id)) return;
+      const order = [i, ...slots.map((_, j) => j).filter((j) => j !== i)];
+      const j = order.find((n) => !taken.has(n) && free(slots[n]));
+      if (j === undefined) return;
+      taken.add(j);
+      this._decorSpots.push({ id: d.id, ox: (slots[j][0] - T.gridX) / u, oy: (slots[j][1] - T.gridY) / u });
+    });
+  };
+
+  // Рисуем декор после земли фермы (под грядками и зданиями)
+  const baseFarmland = P.drawFarmland;
+  P.drawFarmland = function () {
+    baseFarmland.call(this);
+    this.drawDecor();
+  };
+
+  P.drawDecor = function () {
+    const spots = this._decorSpots;
+    if (!spots || spots.length === 0) return;
+    const ctx = this.ctx;
+    const u = this.tile + this.gap;
+    const k = Math.max(1, Math.round((this.tile * 0.85) / 16));
+    const s = 16 * k;
+    const now = performance.now();
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    [...spots].sort((a, b) => a.oy - b.oy).forEach((p) => {
+      const x = Math.round(this.gridX + p.ox * u);
+      const y = Math.round(this.gridY + p.oy * u);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(x + k, y + 14 * k, s - 2 * k, Math.max(2, Math.round(k * 1.5)));
+      ctx.drawImage(spr(p.id), x, y, s, s);
+      const px = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + a * k, y + b * k, Math.max(1, w * k), Math.max(1, h * k)); };
+      if (p.id === 'lantern') {
+        ctx.globalAlpha = 0.14 + 0.08 * Math.sin(now / 350);
+        ctx.fillStyle = '#ffe27a';
+        ctx.beginPath();
+        ctx.arc(x + 8 * k, y + 3.5 * k, (5 + Math.sin(now / 350)) * k, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else if (p.id === 'fountain') {
+        for (let i = 0; i < 3; i++) {
+          const ph = ((now / 700 + i / 3) % 1);
+          px(8 + (i - 1) * 2.2 * ph - 0.5, 3 + 6 * ph * ph, 1, 1, '#bfe9ff');
+        }
+      } else if (p.id === 'tree') {
+        const cols = ['#ff5a5a', '#ffd23f', '#5ab8ff', '#ff8fc7'];
+        [[8, 3], [6, 6], [10, 7], [5, 10], [8, 9], [11, 11], [7, 12]].forEach(([lx, ly], i) => {
+          px(lx, ly, 1, 1, cols[(Math.floor(now / 450) + i) % 4]);
+        });
+      }
+    });
+    ctx.restore();
+  };
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   installExtras(PixelFarm);
   installSecrets(PixelFarm);
+  installDecor(PixelFarm);
   installFruitIcons(PixelFarm);
   window.pixelFarm = new PixelFarm();
 });

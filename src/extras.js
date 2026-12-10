@@ -479,7 +479,7 @@ export function installExtras(PF) {
         `Уровень ${lvl}`, 'mv:b:' + b.id, can, !hasSlots, hasSlots ? '💰' + this.fmtNum(cost) : 'НЕТ МЕСТА', lvl > 1 ? 'built tier' + lvl : 'built');
     });
 
-    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' Грядки'], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' Здания'], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' Улучшения'], ['move', 'Перенос']];
+    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' Грядки'], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' Здания'], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' Улучшения'], ['decor', this.shopIcon('d:flowers', 'tab-ico') + ' Декор'], ['move', 'Перенос']];
     const tabsHtml = '<div class="shop-tabs">' + tabs.map(([id, label]) =>
       `<button class="shop-tab ${tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('') + '</div>';
     document.getElementById('upgradeList').innerHTML = tabsHtml + html;
