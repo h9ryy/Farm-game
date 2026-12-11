@@ -3,7 +3,7 @@ import { sdk } from './sdk.js';
 import { installExtras } from './extras.js';
 import { installFruitIcons } from './fruiticons.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
-import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES, SECRET_BUILDING, SECRET_TOWER, SECRET_GATE, DECOR, DECOR_XP } from './data.js';
+import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES, SECRET_BUILDING, SECRET_TOWER, SECRET_GATE, DECOR } from './data.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
@@ -2488,7 +2488,7 @@ class PixelFarm {
       const can = !owned && !locked && this.coins >= d.cost;
       if (can) canDec = true;
       const label = owned ? 'ЕСТЬ' : locked ? `УР.${d.levelReq}` : '💰' + this.fmtNum(d.cost);
-      return card(ico('d:' + d.id), d.name, d.desc, owned ? 'Стоит на ферме, даёт немного опыта' : locked ? `Открывается с ${d.levelReq} уровня` : 'Даёт немного опыта', 'dc:' + d.id, can, owned || locked, label, owned ? 'built' : locked ? 'locked' : '');
+      return card(ico('d:' + d.id), d.name, d.desc, owned ? 'Стоит на ферме' : locked ? `Открывается с ${d.levelReq} уровня` : 'Просто красота', 'dc:' + d.id, can, owned || locked, label, owned ? 'built' : locked ? 'locked' : '');
     }).join('');
 
     // Вкладки с красной меткой, если на ней можно что-то купить
@@ -3480,7 +3480,15 @@ class PixelFarm {
     // Не рисуем то, что попадает под здания (список остальных объектов от этого не меняется)
     const blockers = (this.sceneBlock || []).map((q) => ({ x0: q.x / S - 10, y0: q.y / S - 10, x1: (q.x + q.w) / S + 10, y1: (q.y + q.h) / S + 10 }));
     const hidden = (p) => blockers.some((q) => p.x + 34 * p.k > q.x0 && p.x - 34 * p.k < q.x1 && p.y + 8 > q.y0 && p.y - 72 * p.k < q.y1);
-    placed.filter((p) => !hidden(p)).sort((p, q) => p.y - q.y).forEach((p) => p.fn(Math.round(p.x), Math.round(p.y), p.k));
+    const shown = placed.filter((p) => !hidden(p));
+    shown.sort((p, q) => p.y - q.y).forEach((p) => p.fn(Math.round(p.x), Math.round(p.y), p.k));
+    // Для декора: где стоят деревья (big) и мелочь (кусты, камни, пеньки, грибы), в экранных пикселях
+    this.sceneryObs = shown.map((p) => {
+      const big = p.fn === oak || p.fn === pine;
+      const hw = (big ? 28 : 14) * p.k;
+      const up = (big ? 68 : 16) * p.k;
+      return { x: (p.x - hw) * S, y: (p.y - up) * S, w: hw * 2 * S, h: (up + 8) * S, big };
+    });
 
     this.bg = c;
   }
@@ -5365,6 +5373,24 @@ function installSecrets(PF) {
         if (this.sTower) { this._st = r.tower; out.push({ x: r.tower.x, y: r.tower.y, w: r.tower.w, h: r.tower.h }); }
         if (this.sGate) { this._sgt = r.gate; out.push({ x: r.gate.x, y: r.gate.y, w: r.gate.w, h: r.gate.h }); }
       }
+      // Резерв для декора: места всех трёх секретных зданий, даже пока они не куплены
+      this._secretZones = [];
+      if (w >= h) {
+        const gz = geom(w, h, horizon, top, gy, tile);
+        const Sz = this.sceneS || 1;
+        const pryz = Math.round(clamp(Math.ceil(w / Sz) * 0.07, 48, 120) * Sz * 0.55);
+        const ppz = perchPoint(gz, 1);
+        const pondz = { x: gz.x + gz.mw / 2, y: Math.max(ppz.y - gz.drop - 71 * gz.pd - 6 - (pryz + 8), horizon + pryz + 14) };
+        const prxz = pryz / 0.55 + 14;
+        const rz = geomRight(this, w, h, horizon, top, gy, tile, ax1);
+        const gbz = pondz.y + pryz * 0.35;
+        this._secretZones.push(
+          { x: gz.x, y: gz.baseY - gz.mh - 70 * gz.pd, w: gz.mw, h: gz.mh + 70 * gz.pd }, // гора дракона
+          { x: pondz.x - prxz, y: pondz.y - pryz - 12, w: prxz * 2, h: pryz * 2 + 24 }, // пруд
+          { x: Math.round(pondz.x - (GATE_W * rz.gate.s) / 2), y: Math.round(gbz - GATE_H * rz.gate.s), w: Math.round(GATE_W * rz.gate.s), h: Math.round(GATE_H * rz.gate.s) }, // Звёздные врата
+          { x: rz.tower.x, y: rz.tower.y, w: rz.tower.w, h: rz.tower.h }, // часовая башня
+        );
+      }
       return out;
     };
 
@@ -6452,98 +6478,136 @@ function installSecrets(PF) {
 }
 
 // ======================= ДЕКОР =======================
-// Только красота: скамейка, клумба, фонарь и т.д. Покупается во вкладке «Декор», ставится само вокруг фермы.
+// Только красота (опыта не даёт). Покупается во вкладке «Декор», ставится само и разбросано по карте:
+// почтовый ящик у калитки, остальные вещи как можно дальше друг от друга (см. decorLayout).
 // Места считаются в resize() по свободной траве: не заходят на гору, пруд, башню, панель семян, тропинку и здания.
 // Если на маленьком экране места не хватило, вещь просто не рисуется (покупка остаётся).
 function installDecor(PF) {
   const P = PF.prototype;
+  const SZ = 20; // размер спрайта в «пикселях» рисунка
+  const FLAGS_W = 40; // гирлянда на поле шире остальных вещей
+  const FLAGS_H = 12;
+  const LINE = '#2e1a0e'; // тёмный контур спрайтов
+  const ORDER = ['mailbox', 'fountain', 'bench', 'tree', 'lantern', 'birdhouse', 'flowers', 'flags']; // кто выбирает место первым
+  const PAD = { fountain: true, bench: true }; // вещи на песчаной площадке; у остальных тень и пучки травы
+
   const ART = {
-    bench(R) {
-      R(1, 5, 14, 2, '#a0642a'); R(1, 5, 14, 1, '#d9a15f');
-      R(0, 8, 16, 2, '#b9763a'); R(0, 8, 16, 1, '#e0ad6c');
-      R(2, 7, 2, 1, '#5a3416'); R(12, 7, 2, 1, '#5a3416');
-      R(2, 10, 2, 5, '#5a3416'); R(12, 10, 2, 5, '#5a3416');
-      R(0, 10, 16, 1, '#8a5528');
+    bench: {
+      draw(R) {
+        R(3, 5, 2, 7, '#7a4a22'); R(15, 5, 2, 7, '#7a4a22');
+        R(2, 6, 16, 2, '#c98a4a'); R(2, 6, 16, 1, '#e8b574'); R(2, 8, 16, 1, '#8a5528');
+        R(1, 9, 2, 3, '#7a4a22'); R(17, 9, 2, 3, '#7a4a22');
+        R(1, 11, 18, 2, '#d9a15f'); R(1, 11, 18, 1, '#f0c387'); R(1, 13, 18, 1, '#8a5528');
+        R(2, 14, 2, 4, '#6b3f1a'); R(16, 14, 2, 4, '#6b3f1a');
+        R(7, 12, 1, 1, '#b9773a'); R(12, 12, 1, 1, '#b9773a');
+      },
     },
-    flowers(R) {
-      R(0, 12, 16, 3, '#9a9a9a'); R(0, 12, 16, 1, '#cfcfcf'); R(0, 14, 16, 1, '#6e6e6e');
-      R(1, 10, 14, 2, '#6b4423');
-      [[3, 7, '#ff5a5a'], [7, 5, '#ffd23f'], [11, 7, '#c56bff'], [5, 9, '#ff8fc7'], [9, 9, '#5ab8ff'], [13, 9, '#ff5a5a']].forEach(([x, y, c]) => {
-        R(x, y + 1, 1, 10 - y, '#3f8f45');
-        R(x - 1, y, 3, 1, c); R(x, y - 1, 1, 3, c); R(x, y, 1, 1, '#fff3a0');
-      });
+    flowers: {
+      draw(R) {
+        R(2, 13, 16, 5, '#a9744a'); R(2, 13, 16, 1, '#d19a68'); R(2, 17, 16, 1, '#6e4524');
+        R(2, 13, 1, 5, '#6e4524'); R(17, 13, 1, 5, '#6e4524');
+        R(7, 14, 1, 3, '#8a5a32'); R(12, 14, 1, 3, '#8a5a32');
+        R(3, 12, 14, 2, '#4a2f1a'); R(3, 12, 14, 1, '#6b4423');
+        [[4, 9], [8, 6], [12, 8], [16, 10], [6, 10], [14, 11]].forEach(([x, y]) => { R(x, y + 2, 1, 11 - y, '#3f8f45'); });
+        R(2, 11, 2, 1, '#5fcf6a'); R(5, 11, 2, 1, '#5fcf6a'); R(9, 11, 2, 1, '#5fcf6a'); R(13, 10, 2, 1, '#5fcf6a'); R(16, 11, 2, 1, '#5fcf6a');
+        [[4, 9, '#ff5a5a'], [8, 6, '#ffd23f'], [12, 8, '#c56bff'], [16, 10, '#ff8fc7'], [6, 10, '#5ab8ff'], [14, 11, '#ff8a3c']].forEach(([x, y, c]) => {
+          R(x - 1, y, 3, 1, c); R(x, y - 1, 1, 3, c); R(x, y, 1, 1, '#fff3a0');
+        });
+      },
     },
-    mailbox(R) {
-      R(7, 8, 2, 7, '#6b4a2a'); R(5, 14, 6, 1, '#4a3118');
-      R(3, 3, 10, 6, '#3a6fd0'); R(3, 3, 10, 1, '#6f9fff'); R(3, 8, 10, 1, '#25498f');
-      R(11, 4, 2, 4, '#25498f'); R(4, 5, 5, 1, '#1d3a70');
-      R(13, 0, 1, 5, '#8a1f1f'); R(14, 0, 2, 2, '#e33b3b');
+    mailbox: {
+      draw(R) {
+        R(9, 10, 2, 8, '#7a5a3a'); R(9, 10, 1, 8, '#9a7a52'); R(7, 17, 6, 1, '#5a3a1c');
+        R(5, 2, 10, 1, '#3a6fd0'); R(4, 3, 12, 7, '#3a6fd0');
+        R(5, 2, 10, 1, '#7fa8ff'); R(4, 3, 12, 1, '#6f9fff'); R(4, 9, 12, 1, '#25498f');
+        R(13, 4, 2, 5, '#25498f'); R(14, 6, 1, 1, '#ffd23f'); R(6, 5, 5, 1, '#1d3a70');
+        R(16, 1, 1, 6, '#8a1f1f'); R(17, 1, 2, 2, '#e33b3b');
+      },
     },
-    birdhouse(R) {
-      R(7, 10, 2, 5, '#6b4a2a'); R(5, 14, 6, 1, '#4a3118');
-      R(3, 6, 10, 5, '#d9a15f'); R(3, 6, 10, 1, '#f0c387'); R(3, 10, 10, 1, '#a8733a');
-      R(2, 5, 12, 1, '#c0392b'); R(3, 4, 10, 1, '#c0392b'); R(4, 3, 8, 1, '#d9503f'); R(5, 2, 6, 1, '#d9503f');
-      R(7, 7, 2, 2, '#2a1a0a'); R(7, 10, 2, 1, '#6b4a2a');
-      R(11, 0, 3, 2, '#3a8fd0'); R(14, 0, 1, 1, '#ffb703'); R(11, 0, 1, 1, '#9fd8ff'); R(10, 1, 1, 1, '#2a6fa0');
+    birdhouse: {
+      draw(R) {
+        R(9, 11, 2, 7, '#7a5a3a'); R(9, 11, 1, 7, '#9a7a52'); R(7, 17, 6, 1, '#5a3a1c');
+        R(4, 6, 12, 6, '#e0a866'); R(4, 6, 12, 1, '#f4c88a'); R(4, 11, 12, 1, '#a8733a');
+        R(8, 7, 1, 4, '#c18a4a'); R(13, 7, 1, 4, '#c18a4a');
+        R(2, 5, 16, 1, '#a82a1c'); R(3, 4, 14, 1, '#d9503f'); R(4, 3, 12, 1, '#d9503f'); R(6, 2, 8, 1, '#e8685a'); R(8, 1, 4, 1, '#e8685a');
+        R(9, 7, 3, 3, '#2a1a0a'); R(10, 7, 1, 1, '#4a2f1a'); R(9, 12, 3, 1, '#6b4a2a');
+      },
     },
-    lantern(R) {
-      R(7, 6, 2, 9, '#2d2d3a'); R(5, 13, 6, 2, '#2d2d3a'); R(5, 13, 6, 1, '#4a4a5c');
-      R(4, 1, 8, 1, '#2d2d3a'); R(6, 0, 4, 1, '#2d2d3a'); R(4, 5, 8, 1, '#2d2d3a');
-      R(5, 2, 6, 3, '#ffe27a'); R(6, 3, 4, 1, '#fff6c0'); R(4, 2, 1, 3, '#2d2d3a'); R(11, 2, 1, 3, '#2d2d3a');
+    lantern: {
+      draw(R) {
+        R(9, 8, 2, 10, '#3a3a4a'); R(9, 8, 1, 10, '#5a5a70');
+        R(7, 16, 6, 2, '#3a3a4a'); R(7, 16, 6, 1, '#5a5a70');
+        R(8, 1, 4, 1, '#3a3a4a'); R(6, 2, 8, 1, '#5a5a70');
+        R(6, 3, 1, 5, '#3a3a4a'); R(13, 3, 1, 5, '#3a3a4a'); R(6, 8, 8, 1, '#3a3a4a'); R(8, 9, 4, 1, '#3a3a4a');
+        R(7, 3, 6, 5, '#ffe27a'); R(8, 4, 4, 3, '#fff6c0'); R(7, 7, 6, 1, '#ffc94a');
+      },
     },
-    flags(R) {
-      R(0, 3, 1, 12, '#6b4a2a'); R(15, 3, 1, 12, '#6b4a2a'); R(0, 2, 2, 1, '#8a6a3a'); R(14, 2, 2, 1, '#8a6a3a');
-      const cols = ['#ff5a5a', '#ffd23f', '#5ab8ff', '#7bed9f', '#ff8fc7'];
-      for (let x = 1; x < 15; x++) R(x, 3 + Math.round(Math.sin(((x - 1) / 13) * Math.PI) * 2), 1, 1, '#4a3118');
-      [2, 4, 6, 8, 10, 12].forEach((x, i) => {
-        const y = 3 + Math.round(Math.sin(((x - 1) / 13) * Math.PI) * 2) + 1;
-        R(x, y, 2, 1, cols[i % 5]); R(x, y + 1, 2, 1, cols[i % 5]); R(x, y + 2, 1, 1, cols[i % 5]);
-      });
+    flags: { // здесь только значок для магазина; на поле гирлянда рисуется отдельно (drawFlags)
+      draw(R) {
+        R(1, 3, 1, 14, '#6b4a2a'); R(18, 3, 1, 14, '#6b4a2a'); R(1, 2, 1, 1, '#ffd23f'); R(18, 2, 1, 1, '#ffd23f');
+        for (let x = 2; x < 18; x++) R(x, 3 + Math.round(Math.sin(((x - 1) / 17) * Math.PI) * 3), 1, 1, '#4a3118');
+        [3, 6, 9, 12, 15].forEach((x, i) => {
+          const y = 4 + Math.round(Math.sin(((x - 1) / 17) * Math.PI) * 3);
+          const c = ['#ff5a5a', '#ffd23f', '#5ab8ff', '#7bed9f', '#ff8fc7'][i];
+          R(x, y, 2, 1, c); R(x, y + 1, 2, 1, c); R(x, y + 2, 1, 1, c);
+        });
+      },
     },
-    fountain(R) {
-      R(1, 11, 14, 4, '#9aa3ad'); R(1, 11, 14, 1, '#d5dce3'); R(1, 14, 14, 1, '#6e7782');
-      R(2, 10, 12, 2, '#4fb3f5'); R(3, 10, 4, 1, '#9fd8ff');
-      R(7, 5, 2, 6, '#b8c0c8'); R(5, 5, 6, 1, '#d5dce3'); R(6, 4, 4, 1, '#4fb3f5');
+    fountain: {
+      draw(R) {
+        // каменный круглый бассейн: ободок, вода внутри, стенка спереди
+        [[11, 6, 8], [12, 3, 14], [13, 2, 16], [14, 1, 18], [15, 1, 18], [16, 2, 16], [17, 4, 12]].forEach(([y, x, w]) => R(x, y, w, 1, '#d5dce3'));
+        R(6, 11, 8, 1, '#f1f4f6'); R(3, 12, 14, 1, '#eef1f4'); R(2, 13, 16, 1, '#e3e9ee');
+        [[12, 6, 8], [13, 4, 12], [14, 3, 14], [15, 3, 14], [16, 5, 10]].forEach(([y, x, w]) => R(x, y, w, 1, '#4fb3f5'));
+        R(6, 12, 8, 1, '#7cc8f8'); R(5, 13, 5, 1, '#a8dcff'); R(4, 14, 4, 1, '#a8dcff'); R(5, 16, 10, 1, '#2d85c8'); R(12, 15, 4, 1, '#2d85c8');
+        R(2, 17, 16, 1, '#8a939d'); R(4, 18, 12, 1, '#5f6975'); R(1, 16, 1, 1, '#8a939d'); R(18, 16, 1, 1, '#8a939d');
+        R(5, 17, 1, 1, '#aab3bc'); R(10, 17, 1, 1, '#aab3bc'); R(14, 17, 1, 1, '#aab3bc');
+        // центральный столбик и верхняя чаша
+        R(9, 7, 2, 6, '#b8c0c8'); R(9, 7, 1, 6, '#e3e9ee'); R(10, 7, 1, 6, '#9aa3ad');
+        R(5, 5, 10, 1, '#e3e9ee'); R(6, 6, 8, 1, '#b8c0c8'); R(7, 7, 6, 1, '#8a939d');
+        R(7, 5, 6, 1, '#6cc4f7'); R(8, 4, 4, 1, '#6cc4f7');
+        // верхушка и струя
+        R(9, 1, 2, 3, '#bfe9ff'); R(9, 0, 2, 1, '#ffffff');
+      },
     },
-    tree(R) {
-      R(7, 13, 2, 2, '#6b4a2a');
-      const tier = (y, ws) => ws.forEach((w, i) => { R(8 - w / 2, y + i, w, 1, '#2e8b4a'); R(8 - w / 2, y + i, 1, 1, '#4fbf6a'); });
-      tier(2, [2, 4, 6]); tier(5, [4, 6, 8, 10]); tier(9, [6, 8, 10, 12]);
-      R(7, 0, 2, 2, '#ffd23f'); R(7, 0, 1, 1, '#fff3a0');
+    tree: {
+      draw(R) {
+        R(9, 15, 2, 3, '#6b4a2a');
+        [[3, 2], [4, 4], [5, 6], [6, 4], [7, 6], [8, 8], [9, 10], [10, 6], [11, 8], [12, 10], [13, 12], [14, 14]].forEach(([y, w]) => {
+          const x = 10 - w / 2;
+          R(x, y, w, 1, '#2e8b4a'); R(x, y, 1, 1, '#4fbf6a'); R(x + w - 1, y, 1, 1, '#1f6b38');
+        });
+        R(9, 0, 2, 2, '#ffd23f'); R(9, 0, 1, 1, '#fff3a0');
+      },
     },
   };
+
   const sprites = {};
   const spr = (id) => {
     if (!sprites[id]) {
       const c = document.createElement('canvas');
-      c.width = 16;
-      c.height = 16;
+      c.width = SZ;
+      c.height = SZ;
       const g = c.getContext('2d');
-      ART[id]((x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); });
+      ART[id].draw((x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); });
+      // тёмный контур вокруг всего рисунка
+      const d = g.getImageData(0, 0, SZ, SZ).data;
+      const solid = (x, y) => x >= 0 && y >= 0 && x < SZ && y < SZ && d[(y * SZ + x) * 4 + 3] > 0;
+      g.fillStyle = LINE;
+      for (let y = 0; y < SZ; y++) {
+        for (let x = 0; x < SZ; x++) {
+          if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) g.fillRect(x, y, 1, 1);
+        }
+      }
       sprites[id] = c;
     }
     return sprites[id];
   };
   P.decorIcon = function (id) { return spr(id).toDataURL(); };
-
-  // Пассивный опыт: каждая вещь раз в DECOR_XP.seconds даёт чуть-чуть опыта (работает и если вещь не поместилась на экране)
-  const baseUpdate = P.update;
-  P.update = function (dt) {
-    baseUpdate.call(this, dt);
-    if (!this.decor || this.decor.length === 0) return;
-    this._decorXpT = (this._decorXpT || 0) + Math.min(dt, 1);
-    if (this._decorXpT < DECOR_XP.seconds) return;
-    this._decorXpT -= DECOR_XP.seconds;
-    const per = Math.max(1, Math.round(this.xpPerHarvest() * DECOR_XP.harvests));
-    const levelBefore = this.level;
-    this.xp += per * this.decor.length;
-    const u = this.tile + this.gap;
-    const k = Math.max(1, Math.round((this.tile * 0.85) / 16));
-    (this._decorSpots || []).forEach((p) => {
-      this.addFloatingText(this.gridX + p.ox * u + 8 * k, this.gridY + p.oy * u, `+${per} ⭐`, '#9fe6ff', 9);
-    });
-    this.checkLevelUp(levelBefore);
-    this.updateUI();
+  // Масштаб рисунка: на ПК как раньше; на телефоне (мелкая клетка) крупнее, шагами по 0.5
+  const decorK = (tile) => {
+    const base = Math.max(1, Math.round((tile * 0.85) / SZ));
+    return base >= 3 ? base : Math.max(base, Math.round((tile / SZ) * 2) / 2);
   };
 
   // Пересчёт мест: после обычного resize, когда известны ферма и занятые места
@@ -6566,11 +6630,9 @@ function installDecor(PF) {
     const Y0 = T.gridY + (fb.minY - this.minY) * u;
     const FW = fb.cols * u - gap;
     const FH = fb.rows * u - gap;
-    const k = Math.max(1, Math.round((t * 0.85) / 16));
-    const s = 16 * k;
     const m = Math.round(t * 0.55);
 
-    // Занятые места: горы, пруд, башня, здания, панели интерфейса, тропинка
+    // Занятые места: горы, пруд, башня, здания, панели интерфейса, сама ферма, тропинка
     const cr = this.canvas.getBoundingClientRect();
     const obs = (this.sceneBlock || []).map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h }));
     const dom = (el) => {
@@ -6580,6 +6642,8 @@ function installDecor(PF) {
     };
     dom(document.querySelector('.hud-top'));
     dom(document.getElementById('seedBar'));
+    const fp = Math.round(t * 0.3);
+    obs.push({ x: X0 - fp, y: Y0 - fp, w: FW + 2 * fp, h: FH + 2 * fp });
     const maxRow = Math.max(...this.plots.map((c) => c.y));
     const meanX = this.plots.reduce((a, c) => a + c.x, 0) / this.plots.length;
     const bottoms = this.plots.filter((c) => c.y === maxRow);
@@ -6587,28 +6651,71 @@ function installDecor(PF) {
     const gateX = T.gridX + (gc.x - this.minX) * u + t / 2;
     obs.push({ x: gateX - t * 0.5 - 6, y: Y0 + FH - u, w: t + 12, h: this.ch });
 
-    // Места: слева и справа от фермы, потом снизу по краям
-    const fy = (f) => Math.round(Y0 + f * (FH - s));
-    const L = Math.round(X0 - m - s);
-    const R = Math.round(X0 + FW + m);
-    const by = Math.round(Y0 + FH + m * 0.6);
-    const bx = (f) => Math.round(X0 + f * (FW - s));
-    const slots = [
-      [L, fy(0.1)], [R, fy(0.1)], [L, fy(0.6)], [R, fy(0.6)], [L, fy(0.35)], [R, fy(0.35)], [L, fy(0.88)], [R, fy(0.88)],
-      [bx(0.02), by], [bx(0.98), by], [bx(0.22), by], [bx(0.78), by],
-    ];
     const right = this._ax1 || this.cw;
-    const free = ([x, y]) => x >= 4 && y >= 4 && x + s <= right - 4 && y + s <= this.ch - 4 &&
-      !obs.some((q) => x - 4 < q.x + q.w && x + s + 4 > q.x && y - 4 < q.y + q.h && y + s + 4 > q.y);
-    const taken = new Set();
-    DECOR.forEach((d, i) => {
-      if (!this.decor.includes(d.id)) return;
-      const order = [i, ...slots.map((_, j) => j).filter((j) => j !== i)];
-      const j = order.find((n) => !taken.has(n) && free(slots[n]));
-      if (j === undefined) return;
-      taken.add(j);
-      this._decorSpots.push({ id: d.id, ox: (slots[j][0] - T.gridX) / u, oy: (slots[j][1] - T.gridY) / u });
-    });
+    // Места секретных зданий (гора, пруд с вратами, башня) заняты всегда, даже пока они не куплены
+    (this._secretZones || []).forEach((q) => obs.push({ x: q.x - 6, y: q.y - 6, w: q.w + 12, h: q.h + 12 }));
+    const hit = (list, x, y, w, h, pad) => list.some((q) => x - pad < q.x + q.w && x + w + pad > q.x && y - pad < q.y + q.h && y + h + pad > q.y);
+    const scAll = this.sceneryObs || []; // деревья и мелочь фона (сначала обходим всё, если места нет, то хотя бы деревья)
+    const scBig = scAll.filter((q) => q.big);
+    const farmDist = (cx, cy) => Math.hypot(Math.max(X0 - cx, 0, cx - (X0 + FW)), Math.max(Y0 - cy, 0, cy - (Y0 + FH)));
+
+    // Раскладка при размере рисунка k: список мест. Почтовый ящик стоит у калитки, остальные вещи разбросаны по всей
+    // карте: каждая встаёт в такую свободную точку, которая как можно дальше от уже стоящих (но не далеко от фермы).
+    const place = (k) => {
+      const s = SZ * k;
+      const fw = FLAGS_W * k;
+      const fh = FLAGS_H * k;
+      const placed = [];
+      const spots = [];
+      const fits = (x, y, w, h, pad, extra) => x >= 4 && y >= 4 && x + w <= right - 4 && y + h <= this.ch - 4 &&
+        !hit(obs, x, y, w, h, 4) && !hit(extra, x, y, w, h, 2) && !hit(placed, x, y, w, h, pad);
+      const gateY = Math.round(Y0 + FH + m * 0.85);
+      const gateWish = [[Math.round(gateX + t * 0.5 + 12), gateY], [Math.round(gateX - t * 0.5 - 12 - s), gateY]];
+      const step = Math.max(6, Math.round(s / 2));
+      const cap = s * 5; // дальше этого друг от друга вещи уже не «разгоняем»
+      ORDER.forEach((id) => {
+        if (!this.decor.includes(id)) return;
+        const w = id === 'flags' ? fw : s;
+        const h = id === 'flags' ? fh : s;
+        let best = null;
+        [scAll, scBig].forEach((extra) => {
+          if (best) return;
+          if (id === 'mailbox') best = gateWish.find(([x, y]) => fits(x, y, w, h, 6, extra));
+          if (best) return;
+          let bs = -Infinity;
+          for (let y = 4; y <= this.ch - h - 4; y += step) {
+            for (let x = 4; x <= right - w - 4; x += step) {
+              if (!fits(x, y, w, h, 6, extra)) continue;
+              const cx = x + w / 2;
+              const cy = y + h / 2;
+              let md = cap;
+              placed.forEach((q) => { md = Math.min(md, Math.hypot(cx - (q.x + q.w / 2), cy - (q.y + q.h / 2))); });
+              const sc = md - 0.35 * farmDist(cx, cy);
+              if (sc > bs) { bs = sc; best = [x, y]; }
+            }
+          }
+        });
+        if (!best) return;
+        const [x, y] = best;
+        placed.push({ x, y, w, h });
+        spots.push({ id, ox: (x - T.gridX) / u, oy: (y - T.gridY) / u, w: id === 'flags' ? FLAGS_W : SZ });
+      });
+      return spots;
+    };
+
+    // Сначала крупно (на ПК как раньше, на телефоне крупнее). Если не все вещи поместились, уменьшаем шагом 0.5
+    // до 1 и берём вариант, где поместилось больше всего.
+    const owned = ORDER.filter((id) => this.decor.includes(id)).length;
+    const k0 = decorK(t);
+    let bestK = k0;
+    let bestSpots = null;
+    for (let kk = k0; kk >= 1; kk -= 0.5) {
+      const sp = place(kk);
+      if (!bestSpots || sp.length > bestSpots.length) { bestSpots = sp; bestK = kk; }
+      if (sp.length >= owned) break;
+    }
+    this._decorK = bestK;
+    this._decorSpots = bestSpots || [];
   };
 
   // Рисуем декор после земли фермы (под грядками и зданиями)
@@ -6623,38 +6730,114 @@ function installDecor(PF) {
     if (!spots || spots.length === 0) return;
     const ctx = this.ctx;
     const u = this.tile + this.gap;
-    const k = Math.max(1, Math.round((this.tile * 0.85) / 16));
-    const s = 16 * k;
+    const k = this._decorK || decorK(this.tile);
     const now = performance.now();
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     [...spots].sort((a, b) => a.oy - b.oy).forEach((p) => {
       const x = Math.round(this.gridX + p.ox * u);
       const y = Math.round(this.gridY + p.oy * u);
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.fillRect(x + k, y + 14 * k, s - 2 * k, Math.max(2, Math.round(k * 1.5)));
-      ctx.drawImage(spr(p.id), x, y, s, s);
-      const px = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + a * k, y + b * k, Math.max(1, w * k), Math.max(1, h * k)); };
+      const px = (a, b, w, h, col) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(x + Math.round(a * k), y + Math.round(b * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+      };
+      if (p.id === 'flags') {
+        this.drawFlags(px, now);
+        return;
+      }
+
+      // земля под вещью: песчаная площадка или тень с пучками травы
+      if (PAD[p.id]) {
+        [[16, 16], [22, 17], [24, 18], [22, 19], [16, 20]].forEach(([w, yy], i) => {
+          px(10 - w / 2, yy, w, 1, i === 0 ? '#e9d7a8' : i === 4 ? '#b59a62' : '#d8c28f');
+        });
+        for (let i = 0; i < 4; i++) px(3 + i * 5, 18 + (i % 2), 1, 1, '#b59a62');
+      } else {
+        px(2, 17, 16, 2, 'rgba(0,0,0,0.18)');
+        [[-1, 16], [19, 15], [3, 19], [16, 19]].forEach(([a, b]) => {
+          px(a, b, 1, 2, '#4f9a4a'); px(a - 1, b + 1, 1, 1, '#4f9a4a'); px(a + 1, b + 1, 1, 1, '#4f9a4a'); px(a, b, 1, 1, '#8fd68a');
+        });
+      }
+
+      // у фонаря сначала мягкий свет
       if (p.id === 'lantern') {
-        ctx.globalAlpha = 0.14 + 0.08 * Math.sin(now / 350);
-        ctx.fillStyle = '#ffe27a';
-        ctx.beginPath();
-        ctx.arc(x + 8 * k, y + 3.5 * k, (5 + Math.sin(now / 350)) * k, 0, Math.PI * 2);
-        ctx.fill();
+        const cx = x + 10 * k;
+        const cy = y + 5.5 * k;
+        const r = (9 + Math.sin(now / 350)) * k;
+        const gr = ctx.createRadialGradient(cx, cy, k, cx, cy, r);
+        gr.addColorStop(0, 'rgba(255, 226, 122, 0.5)');
+        gr.addColorStop(1, 'rgba(255, 226, 122, 0)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      }
+      ctx.drawImage(spr(p.id), x, y, SZ * k, SZ * k);
+
+      // живые мелочи
+      if (p.id === 'bench') {
+        // спящий рыжий кот и «z»
+        px(11, 8, 8, 3, '#e8913a'); px(11, 8, 8, 1, '#f5b36a'); px(14, 8, 1, 2, '#c46f1c'); px(17, 8, 1, 2, '#c46f1c');
+        px(12, 5, 5, 3, '#e8913a'); px(12, 4, 1, 1, '#e8913a'); px(16, 4, 1, 1, '#e8913a');
+        px(13, 6, 1, 1, '#2a1a0a'); px(15, 6, 1, 1, '#2a1a0a'); px(14, 7, 1, 1, '#ff8fa3');
+        px(19, 7, 1, 4, '#c46f1c');
+        const zu = (now % 4000) / 4000;
+        ctx.globalAlpha = 1 - zu;
+        px(16 + zu * 2, 2 - zu * 3, 2, 1, '#ffffff'); px(17 + zu * 2, 3 - zu * 3, 1, 1, '#ffffff'); px(16 + zu * 2, 4 - zu * 3, 2, 1, '#ffffff');
         ctx.globalAlpha = 1;
-      } else if (p.id === 'fountain') {
-        for (let i = 0; i < 3; i++) {
-          const ph = ((now / 700 + i / 3) % 1);
-          px(8 + (i - 1) * 2.2 * ph - 0.5, 3 + 6 * ph * ph, 1, 1, '#bfe9ff');
+      } else if (p.id === 'birdhouse') {
+        // птичка то сидит на крыше, то вылетает из домика кругом
+        const c = (now % 9000) / 2600;
+        let bx = 9;
+        let by = -1;
+        let up = 0;
+        if (c < 1) {
+          bx = 10 + 13 * Math.sin(Math.PI * c);
+          by = 8 - 9 * Math.sin(Math.PI * c) - 2 * Math.sin(3 * Math.PI * c);
+          up = Math.sin(now / 70) > 0 ? 3 : 0;
         }
+        px(bx, by, 3, 2, '#3a8fd0'); px(bx + 3, by, 1, 1, '#ffb703'); px(bx, by + 1, 3, 1, '#9fd8ff');
+        px(bx + 1, by - 1 + up, 1, 1, '#2a6fa0'); px(bx - 1, by + 1, 1, 1, '#2a6fa0');
+      } else if (p.id === 'flowers') {
+        // бабочка порхает над клумбой
+        const bx = 10 + 9 * Math.sin(now / 900);
+        const by = 4 + 3 * Math.sin(now / 450);
+        const fl = Math.sin(now / 90) > 0 ? 2 : 1;
+        px(bx - fl, by - 1, fl, 2, '#ffd166'); px(bx + 1, by - 1, fl, 2, '#ffd166'); px(bx, by - 1, 1, 3, '#3d2b1f');
+      } else if (p.id === 'fountain') {
+        for (let i = 0; i < 6; i++) {
+          const ph = (now / 760 + i / 6) % 1;
+          const side = i % 2 ? 1 : -1;
+          px(10 + side * (1 + 5.5 * ph), 1 + 12 * ph * ph, 1, 1, ph < 0.8 ? '#e6f6ff' : '#9fd8ff');
+        }
+        const rp = Math.floor(now / 350) % 4;
+        px(5 + rp * 3, 13 + (rp % 2), 1, 1, '#ffffff'); px(13 - rp * 2, 14, 1, 1, '#ffffff');
       } else if (p.id === 'tree') {
         const cols = ['#ff5a5a', '#ffd23f', '#5ab8ff', '#ff8fc7'];
-        [[8, 3], [6, 6], [10, 7], [5, 10], [8, 9], [11, 11], [7, 12]].forEach(([lx, ly], i) => {
+        [[10, 4], [8, 7], [12, 8], [7, 11], [10, 10], [13, 12], [9, 13]].forEach(([lx, ly], i) => {
           px(lx, ly, 1, 1, cols[(Math.floor(now / 450) + i) % 4]);
         });
+        if (Math.sin(now / 300) > 0) { px(10, -1, 1, 3, '#ffffff'); px(9, 0, 3, 1, '#ffffff'); }
+      } else if (p.id === 'mailbox') {
+        if (Math.sin(now / 1400) > 0.85) px(8, -1 + Math.round(Math.sin(now / 80)), 4, 1, '#ffffff');
       }
     });
     ctx.restore();
+  };
+
+  // Гирлянда флажков между двумя столбиками: колышется на ветру
+  P.drawFlags = function (px, now) {
+    const w = FLAGS_W;
+    const cols = ['#ff5a5a', '#ffd23f', '#5ab8ff', '#7bed9f', '#ff8fc7'];
+    px(-1, 11, w + 2, 1, 'rgba(0,0,0,0.18)');
+    px(0, 1, 1, 11, '#6b4a2a'); px(w - 1, 1, 1, 11, '#6b4a2a');
+    px(0, 0, 1, 1, '#ffd23f'); px(w - 1, 0, 1, 1, '#ffd23f');
+    const sag = (i) => 1 + Math.round(Math.sin((Math.PI * i) / (w - 1)) * 3);
+    for (let i = 1; i < w - 1; i++) px(i, sag(i), 1, 1, '#4a3118');
+    for (let i = 3, n = 0; i < w - 3; i += 4, n++) {
+      const sy = sag(i) + 1;
+      const sw = Math.round(Math.sin(now / 350 + i * 0.5));
+      const c = cols[n % cols.length];
+      px(i, sy, 3, 1, c); px(i, sy + 1, 3, 1, c); px(i + (sw > 0 ? 1 : 0), sy + 2, 2, 1, c); px(i + 1 + sw, sy + 3, 1, 1, c);
+    }
   };
 }
 
