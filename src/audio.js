@@ -23,12 +23,15 @@ function snapNote(freq) {
   return 440 * Math.pow(2, (best - 69) / 12);
 }
 
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
 class SoundManager {
   constructor() {
     this.ctx = null;
     this.master = null;
     this.soft = null; // шина для тёплых звуков (срез верхов)
-    this.bright = null; // шина для монет (чуть светлее)
+    this.bright = null; // шина для монет и искр (чуть светлее)
     this.noiseBuf = null;
     this.muted = false;
     this.paused = false; // игра свёрнута или потеряла фокус: звука нет
@@ -70,7 +73,7 @@ class SoundManager {
       this.soft = soft;
       this.bright = bright;
 
-      // Секунда белого шума: из неё делаем шелест земли и «тики» монет
+      // Секунда белого шума: из неё делаем шелест, свист, треск и «тики» монет
       const buf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -108,7 +111,7 @@ class SoundManager {
   // ---------- Кирпичики ----------
   // Занимаем место под звук; false, если звуков уже слишком много
   take(seconds) {
-    if (!this.ctx || !this.soft || this.voices >= 40) return false;
+    if (!this.ctx || !this.soft || this.voices >= 80) return false;
     this.voices += 1;
     setTimeout(() => { this.voices = Math.max(0, this.voices - 1); }, seconds * 1000 + 60);
     return true;
@@ -121,6 +124,14 @@ class SoundManager {
     if (now - last < minGap) return false;
     this.lastByKey[key] = now;
     return true;
+  }
+
+  // Можно ли сейчас играть: не выключен звук, не на паузе, контекст есть, не слишком часто
+  ready(key, gap) {
+    if (this.muted || this.paused) return false;
+    this.ensureContext();
+    if (!this.ctx || !this.soft) return false;
+    return !key || this.gate(key, gap);
   }
 
   // Огибающая громкости: плавное начало, плавное затухание
@@ -158,6 +169,48 @@ class SoundManager {
     f.connect(env);
     src.start(t0, Math.random() * 0.4);
     src.stop(t0 + len + 0.02);
+  }
+
+  // Шум, у которого фильтр плавно «ездит» от f0 к f1: свист, порыв ветра, нарастающий шорох
+  sweep(t0, len, filterType, f0, f1, peak, dest, q = 1, attack = 0.02) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = this.ctx.createBiquadFilter();
+    f.type = filterType;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t0);
+    f.frequency.exponentialRampToValueAtTime(f1, t0 + len);
+    const env = this.envelope(t0, Math.min(attack, len * 0.8), peak, len, dest);
+    src.connect(f);
+    f.connect(env);
+    src.start(t0, Math.random() * 0.4);
+    src.stop(t0 + len + 0.02);
+  }
+
+  // Россыпь крошечных щелчков (треск искр, шорох камней, звон мелочи). Сначала часто, потом реже.
+  crackle(t0, len, peak, dest, freq = 3500) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = freq;
+    const g = this.ctx.createGain();
+    g.gain.value = 0;
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(dest);
+    const n = Math.max(4, Math.round(len * 40));
+    for (let i = 1; i <= n; i++) {
+      const u = i / n;
+      const t = t0 + len * u * u + Math.random() * 0.004;
+      const a = peak * (1 - u * 0.7) * (0.4 + Math.random() * 0.6);
+      g.gain.setValueAtTime(a, t);
+      g.gain.setTargetAtTime(0, t, 0.004);
+    }
+    src.start(t0, Math.random() * 0.4);
+    src.stop(t0 + len + 0.1);
   }
 
   // ---------- Голоса ----------
@@ -204,13 +257,13 @@ class SoundManager {
     } catch (e) {}
   }
 
-  // Одна монетка: короткий металлический звон (несколько негармоничных частот) и тихий «тик» в начале
+  // Одна монетка: звонкий металлический «дзинь» (несколько негармоничных частот) и тихий «тик» в начале
   coin(base, gainVal, delay = 0) {
-    if (!this.take(delay + 0.25)) return;
+    if (!this.take(delay + 0.4)) return;
     try {
       const t0 = this.ctx.currentTime + delay;
-      const len = 0.1 + Math.random() * 0.06;
-      [[1, 1], [1.5, 0.45], [2.41, 0.2]].forEach(([k, a]) => {
+      const len = 0.12 + Math.random() * 0.12;
+      [[1, 1], [1.5, 0.5], [2.41, 0.25], [3.7, 0.1]].forEach(([k, a]) => {
         const l = k > 1 ? len * 0.7 : len;
         this.tone('sine', base * k, t0, l, this.envelope(t0, 0.001, gainVal * a, l, this.bright));
       });
@@ -224,7 +277,7 @@ class SoundManager {
     if (this.muted || this.paused) return;
     this.ensureContext();
     if (!this.ctx) return;
-    if (freq < 300) { // низкие звуки (взрывы салюта) делаем мягкими «пум»
+    if (freq < 300) { // низкие звуки (взрывы салюта) делаем мягкими «бух»
       this.playBoom();
       return;
     }
@@ -245,46 +298,238 @@ class SoundManager {
     this.pluck(notes[Math.floor(Math.random() * notes.length)], 0.045);
   }
 
-  // Мягкий «пум» для салюта
+  // ---------- Салют ----------
+  // Взрыв: глухой «бух», вспышка воздуха, потом затихающий треск искр и пара тонких огоньков
   playBoom() {
-    if (this.muted || this.paused) return;
-    this.ensureContext();
-    if (!this.ctx || !this.gate('boom', 120) || !this.take(0.5)) return;
+    if (!this.ready('boom', 120) || !this.take(1.2)) return;
     try {
       const t0 = this.ctx.currentTime;
-      this.tone('sine', 150, t0, 0.35, this.envelope(t0, 0.006, 0.24, 0.35, this.soft), 52);
-      this.noise(t0, 0.28, 'lowpass', 420, 0.12, this.soft, 0.7);
+      const f = rand(95, 135);
+      this.tone('sine', f * 1.4, t0, 0.3, this.envelope(t0, 0.004, 0.26, 0.3, this.soft), 42);
+      this.sweep(t0, 0.35, 'lowpass', 2600, 280, 0.15, this.soft, 0.8, 0.003);
+      this.crackle(t0 + 0.1, 0.5, 0.06, this.bright, 3500);
+      const hi = [1318.5, 1568, 1760, 2093];
+      for (let i = 0; i < 2; i++) {
+        const d = 0.12 + Math.random() * 0.35;
+        this.tone('sine', pick(hi), t0 + d, 0.3, this.envelope(t0 + d, 0.004, 0.022, 0.3, this.bright));
+      }
     } catch (e) {}
   }
 
-  // Рёв дракона: тёплый низкий звук «мму», мягкий, без шума и скрипа
+  // Свист взлетающей ракеты (тихий, тонкий, поднимается вверх)
+  playRocket() {
+    if (!this.ready('rocket', 380) || !this.take(0.7)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      this.tone('sine', 700, t0, 0.5, this.envelope(t0, 0.05, 0.018, 0.5, this.bright), 2200);
+      this.sweep(t0, 0.5, 'bandpass', 900, 3000, 0.03, this.bright, 6, 0.05);
+    } catch (e) {}
+  }
+
+  // ---------- Дракон ----------
+  // Голос дракона: низкая пила через «формант» (как гласная «а»), сверху быстрое дрожание громкости (рычание)
+  dragonVoice(len, pitch, gainVal) {
+    const c = this.ctx;
+    const t0 = c.currentTime;
+    const end = t0 + len;
+
+    // громкость: быстро нарастает, держится, затихает
+    const env = c.createGain();
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(gainVal, t0 + len * 0.12);
+    env.gain.linearRampToValueAtTime(gainVal * 0.85, t0 + len * 0.5);
+    env.gain.exponentialRampToValueAtTime(0.0001, end);
+    env.connect(this.soft);
+
+    // рычание: громкость дрожит около 24 раз в секунду
+    const trem = c.createGain();
+    trem.gain.value = 0.72;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 24;
+    const lfoDepth = c.createGain();
+    lfoDepth.gain.value = 0.28;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(trem.gain);
+    trem.connect(env);
+    lfo.start(t0);
+    lfo.stop(end + 0.05);
+
+    // голос: две слегка разные пилы, высота плавно падает
+    const src = c.createGain();
+    src.gain.value = 0.5;
+    [1, 1.012].forEach((k) => {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(pitch * k, t0);
+      o.frequency.exponentialRampToValueAtTime(pitch * k * 0.7, end);
+      o.connect(src);
+      o.start(t0);
+      o.stop(end + 0.05);
+    });
+
+    // «тело»: только низкие гармоники
+    const body = c.createBiquadFilter();
+    body.type = 'lowpass';
+    body.frequency.value = 600;
+    const bodyGain = c.createGain();
+    bodyGain.gain.value = 0.7;
+    src.connect(body);
+    body.connect(bodyGain);
+    bodyGain.connect(trem);
+
+    // «гласная»: полоса частот ездит вверх и вниз
+    const form = c.createBiquadFilter();
+    form.type = 'bandpass';
+    form.Q.value = 2.2;
+    form.frequency.setValueAtTime(400, t0);
+    form.frequency.exponentialRampToValueAtTime(850, t0 + len * 0.35);
+    form.frequency.exponentialRampToValueAtTime(480, end);
+    const formGain = c.createGain();
+    formGain.gain.value = 1.1;
+    src.connect(form);
+    form.connect(formGain);
+    formGain.connect(trem);
+  }
+
+  // Рёв дракона: теплее и громче, чем раньше, с дыханием
   playRoar() {
-    if (this.muted || this.paused) return;
-    this.ensureContext();
-    if (!this.ctx || !this.gate('roar', 600)) return;
-    this.voice(130, 'sine', 0.55, 0.13, 0, 88);
-    this.voice(195, 'sine', 0.45, 0.06, 0.04, 130);
-  }
-
-  // Взлёт дракона: короткое тихое «вум»
-  playGrowl() {
-    if (this.muted || this.paused) return;
-    this.ensureContext();
-    if (!this.ctx || !this.gate('growl', 400)) return;
-    this.voice(150, 'sine', 0.3, 0.09, 0, 105);
-  }
-
-  // Гул, когда поднимается гора: долгий низкий мягкий тон
-  playRumble() {
-    if (this.muted || this.paused) return;
-    this.ensureContext();
-    if (!this.ctx || !this.gate('rumble', 600) || !this.take(1.8)) return;
+    if (!this.ready('roar', 600) || !this.take(1.3)) return;
     try {
-      const t0 = this.ctx.currentTime;
-      this.tone('sine', 62, t0, 1.8, this.envelope(t0, 0.3, 0.13, 1.8, this.soft), 40);
+      this.dragonVoice(1.05, 105, 0.2);
+      this.sweep(this.ctx.currentTime + 0.03, 0.9, 'lowpass', 1100, 350, 0.05, this.soft, 0.7, 0.12);
     } catch (e) {}
   }
 
+  // Взлёт дракона: короткое рычание и взмахи крыльев
+  playGrowl() {
+    if (!this.ready('growl', 400) || !this.take(0.8)) return;
+    try {
+      this.dragonVoice(0.5, 128, 0.12);
+      this.sweep(this.ctx.currentTime, 0.7, 'bandpass', 250, 1200, 0.06, this.soft, 1.2, 0.25);
+    } catch (e) {}
+  }
+
+  // Гул, когда поднимается здание: низкий шорох, глубокий тон и сыплющиеся камни
+  playRumble() {
+    if (!this.ready('rumble', 600) || !this.take(2)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      this.sweep(t0, 1.9, 'lowpass', 260, 120, 0.2, this.soft, 0.7, 0.3);
+      this.tone('sine', 70, t0, 1.9, this.envelope(t0, 0.3, 0.1, 1.9, this.soft), 45);
+      this.crackle(t0 + 0.3, 1.3, 0.035, this.soft, 1200);
+    } catch (e) {}
+  }
+
+  // ---------- Башня времени ----------
+  // Удар колокола: гул, основной тон и несколько негармоничных обертонов, как у настоящего колокола.
+  // Чётные удары ниже, нечётные выше («бом-дон»).
+  playBell(i = 0) {
+    if (!this.ready(null) || !this.take(1.8)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      const f = i % 2 ? 261.63 : 196;
+      const peak = 0.08;
+      [[0.5, 0.5, 1.7], [1, 1, 1.6], [1.2, 0.45, 1.2], [1.5, 0.3, 1.0], [2, 0.35, 0.8], [2.5, 0.15, 0.5], [4, 0.08, 0.3]].forEach(([k, a, len]) => {
+        this.tone('sine', f * k, t0, len, this.envelope(t0, 0.003, peak * a, len, this.soft));
+      });
+      this.noise(t0, 0.02, 'bandpass', 1800, peak * 0.4, this.soft, 1);
+    } catch (e) {}
+  }
+
+  // «Перемотка времени»: тиканье часов всё быстрее, потом взлёт арпеджио вверх и тихий звон
+  playWarp() {
+    if (!this.ready('warp', 300) || !this.take(2.2)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      let t = 0;
+      let gap = 0.11;
+      for (let i = 0; i < 16; i++) {
+        this.noise(t0 + t, 0.025, 'bandpass', i % 2 ? 2400 : 3000, 0.1, this.bright, 2);
+        this.tone('sine', i % 2 ? 900 : 1200, t0 + t, 0.04, this.envelope(t0 + t, 0.002, 0.03, 0.04, this.soft));
+        t += gap;
+        gap = Math.max(0.025, gap * 0.82);
+      }
+      const up = [523.25, 659.25, 783.99, 880, 1046.5, 1318.5, 1568, 1760, 2093];
+      up.forEach((f, i) => {
+        const d = t0 + t - 0.05 + i * 0.045;
+        this.tone('sine', f, d, 0.35, this.envelope(d, 0.004, 0.05, 0.35, this.soft));
+      });
+      this.sweep(t0 + 0.25, 0.8, 'bandpass', 600, 5000, 0.05, this.bright, 2, 0.4);
+      const e = t0 + t + 0.4;
+      this.tone('sine', 1046.5, e, 0.9, this.envelope(e, 0.01, 0.05, 0.9, this.soft));
+      this.tone('sine', 1568, e, 0.9, this.envelope(e, 0.01, 0.035, 0.9, this.soft));
+    } catch (e) {}
+  }
+
+  // ---------- Звёздные врата ----------
+  // Открытие портала: мерцающий «пад» из нескольких нот, нарастающий шелест воздуха, искры сверху
+  playPortal() {
+    if (!this.ready('portal', 500) || !this.take(4)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      [[261.63, 0.05], [392, 0.04], [523.25, 0.04], [659.25, 0.025]].forEach(([f, p]) => {
+        [0.996, 1.004].forEach((k) => {
+          this.tone('sine', f * k, t0, 2.8, this.envelope(t0, 0.9, p, 2.8, this.soft));
+        });
+      });
+      this.sweep(t0, 1.6, 'bandpass', 300, 3500, 0.06, this.bright, 1.5, 1.0);
+      this.tone('sine', 130, t0 + 0.8, 1.5, this.envelope(t0 + 0.8, 0.6, 0.1, 1.5, this.soft), 196);
+      const sparks = [1046.5, 1318.5, 1568, 1760, 2093, 2637];
+      for (let i = 0; i < 8; i++) this.pluck(pick(sparks), 0.035, 0.4 + i * 0.18 + Math.random() * 0.1);
+    } catch (e) {}
+  }
+
+  // Песня кита: плавные подъёмы с лёгким вибрато и обертонами, три фразы
+  song(f0, f1, len, gainVal, delay = 0) {
+    const c = this.ctx;
+    const t0 = c.currentTime + delay;
+    const end = t0 + len;
+    const env = this.envelope(t0, len * 0.3, gainVal, len, this.soft);
+    [[1, 1], [2, 0.3], [3, 0.12]].forEach(([k, a]) => {
+      const o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0 * k, t0);
+      o.frequency.exponentialRampToValueAtTime(f1 * k, t0 + len * 0.55);
+      o.frequency.exponentialRampToValueAtTime(f1 * k * 0.93, end);
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 5.2;
+      const lg = c.createGain();
+      lg.gain.value = f0 * k * 0.015;
+      lfo.connect(lg);
+      lg.connect(o.frequency);
+      const g = c.createGain();
+      g.gain.value = a;
+      o.connect(g);
+      g.connect(env);
+      o.start(t0);
+      o.stop(end + 0.05);
+      lfo.start(t0);
+      lfo.stop(end + 0.05);
+    });
+  }
+
+  playWhale() {
+    if (!this.ready('whale', 900) || !this.take(4.5)) return;
+    try {
+      this.song(196, 294, 2.2, 0.12, 0); // соль → ре
+      this.song(262, 392, 2.0, 0.07, 0.9); // до → соль, ответ
+      this.song(147, 220, 2.4, 0.09, 1.7); // ре → ля, низкий финал
+    } catch (e) {}
+  }
+
+  // Звезда поймана: стеклянный «динь», выше от звезды к звезде, и искорка
+  playStar(k = 0) {
+    if (!this.ready('star', 50)) return;
+    try {
+      const notes = [784, 880, 1046.5, 1174.66, 1318.5, 1568, 1760, 2093];
+      const f = notes[k % notes.length];
+      this.pluck(f, 0.1);
+      this.pluck(f * 2, 0.04, 0.05);
+      this.coin(2200 + Math.random() * 500, 0.04, 0.03);
+    } catch (e) {}
+  }
+
+  // ---------- Остальное ----------
   // Посадка семени: мягкий глухой «туп» и шорох земли
   playPlant() {
     if (this.muted || this.paused) return;
@@ -320,20 +565,29 @@ class SoundManager {
     [523.25, 659.25, 783.99].forEach((freq, i) => this.voice(freq, 'sine', 0.22, 0.11, i * 0.06));
   }
 
-  // Продажа: россыпь монет, в начале часто, потом реже
+  // Продажа: монеты сыплются в мешок. Сначала плотный звон, потом реже, поверх шелест металла,
+  // в конце глухой «туп» мешка и яркий «дзинь».
   playSell() {
-    if (this.muted || this.paused) return;
-    this.ensureContext();
-    if (!this.ctx || !this.gate('sell', 90)) return;
-    const n = 13;
-    let t = 0;
-    for (let i = 0; i < n; i++) {
-      const base = 1500 + Math.random() * 800;
-      const g = (0.043 + Math.random() * 0.017) * (1 - i / (n * 1.7));
-      this.coin(base, g, t);
-      t += 0.02 + Math.random() * 0.018 + i * 0.003;
-    }
-    this.pluck(261.63, 0.06, 0); // низкая нота: монеты падают в мешок
+    if (!this.ready('sell', 90)) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      const n = 30;
+      let t = 0;
+      for (let i = 0; i < n; i++) {
+        const base = 1700 + Math.random() * 1900;
+        const g = (0.04 + Math.random() * 0.02) * (1 - i / (n * 1.5));
+        this.coin(base, g, t);
+        if (i % 6 === 2) this.coin(base * 1.25, g * 0.7, t + 0.015); // иногда две монетки сразу
+        t += 0.018 + Math.random() * 0.02 + (i / n) * 0.025;
+      }
+      if (this.take(1.4)) this.sweep(t0, 1.1, 'bandpass', 6500, 3500, 0.05, this.bright, 1.5, 0.05);
+      if (this.take(t + 0.5)) {
+        const e = t0 + t + 0.05;
+        this.tone('sine', 160, e, 0.15, this.envelope(e, 0.004, 0.2, 0.15, this.soft), 70);
+      }
+      this.pluck(1046.5, 0.07, t + 0.08);
+      this.pluck(1568, 0.05, t + 0.14);
+    } catch (e) {}
   }
 
   // Новое достижение (уровень, постройка, цель): мягкие колокольчики вверх

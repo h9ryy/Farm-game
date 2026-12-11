@@ -5197,30 +5197,11 @@ function installSecrets(PF) {
     return !!sound.ctx;
   };
   const sfx = {
-    strike(i = 0) { // удар колокола
-      if (sfxOk()) sound.chime(i % 2 ? 233 : 196, 0.12, 0);
-    },
-    warp() { // «перемотка»: звук взлетает вверх
-      if (!sfxOk()) return;
-      sound.voice(220, 'sine', 1.0, 0.12, 0, 880);
-      sound.voice(330, 'sine', 0.9, 0.06, 0.1, 1320);
-    },
-    whale() { // песня кита: два низких «ууу» с подъёмом
-      if (!sfxOk() || !sound.gate('whale', 900)) return;
-      sound.voice(110, 'sine', 1.7, 0.12, 0, 196);
-      sound.voice(165, 'sine', 1.5, 0.06, 0.25, 262);
-      sound.voice(82, 'sine', 1.9, 0.08, 0.5, 130);
-    },
-    star(k = 0) { // поймана звезда: колокольчик, выше от звезды к звезде
-      if (!sfxOk()) return;
-      const notes = [659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
-      sound.chime(notes[k % notes.length], 0.07, 0);
-      sound.coin(1800 + Math.random() * 600, 0.04, 0.04);
-    },
-    open() { // вихрь врат открывается
-      if (!sfxOk()) return;
-      [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => sound.chime(f, 0.06, i * 0.12));
-    },
+    strike(i = 0) { sound.playBell(i); },   // удар колокола башни
+    warp() { sound.playWarp(); },           // перемотка времени
+    whale() { sound.playWhale(); },         // песня кита
+    star(k = 0) { sound.playStar(k); },     // поймана звезда
+    open() { sound.playPortal(); },         // открытие звёздных врат
   };
 
   // ---------- Размеры и место горы на экране ----------
