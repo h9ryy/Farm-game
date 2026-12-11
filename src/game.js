@@ -3360,6 +3360,32 @@ class PixelFarm {
       R(x, y2, 4, hz + 40 - y2, '#7fc678');
     }
 
+    // Далеко на холмах: амбар с силосом, мельница, домик и редкие деревца (свой генератор: остальной фон не сдвигается)
+    const rd = mulberry32(77);
+    const ridge = (x) => hz - 14 + Math.sin(x / 70 + 2) * 9 + Math.sin(x / 29) * 3;
+    const farTree = (x) => {
+      const y = Math.round(ridge(x)) + 3;
+      R(x - 1, y - 3, 2, 3, '#6a5a3a'); R(x - 3, y - 8, 6, 6, '#5fa65a'); R(x - 2, y - 11, 4, 4, '#5fa65a'); R(x - 3, y - 8, 2, 2, '#7cc276');
+    };
+    const farBarn = (x) => {
+      const y = Math.round(ridge(x)) + 3;
+      R(x, y - 11, 18, 11, '#b8523b'); R(x, y - 11, 18, 1, '#d9735a'); R(x - 1, y - 14, 20, 3, '#7a2f22'); R(x + 2, y - 17, 14, 3, '#7a2f22');
+      R(x + 7, y - 7, 4, 7, '#f2e6d0'); R(x + 20, y - 17, 7, 17, '#c9ced6'); R(x + 21, y - 17, 2, 17, '#e6eaef'); R(x + 20, y - 19, 7, 3, '#8a9099');
+    };
+    const farMill = (x) => {
+      const y = Math.round(ridge(x)) + 3;
+      R(x, y - 14, 5, 14, '#e8dfcf'); R(x + 1, y - 14, 1, 14, '#fff6e6'); R(x - 1, y - 16, 7, 3, '#8a5a30');
+      R(x - 8, y - 18, 22, 2, '#d9cdb4'); R(x + 2, y - 28, 2, 22, '#d9cdb4');
+    };
+    const farHouse = (x) => {
+      const y = Math.round(ridge(x)) + 3;
+      R(x, y - 8, 12, 8, '#f2e6d0'); R(x - 1, y - 11, 14, 3, '#c0503a'); R(x + 2, y - 13, 8, 2, '#c0503a'); R(x + 4, y - 5, 3, 5, '#7a5a3a'); R(x + 9, y - 6, 2, 2, '#9fd3ff');
+    };
+    const farProps = [farBarn, farMill, farHouse];
+    const farSlots = Math.max(2, Math.round(W / 420));
+    for (let i = 0; i < farSlots; i++) farProps[i % farProps.length](Math.round(W * (0.12 + 0.76 * ((i + 0.5 + (rd() - 0.5) * 0.3) / farSlots))));
+    for (let x = 30; x < W - 30; x += 38 + Math.floor(rd() * 40)) if (rd() < 0.7) farTree(Math.round(x));
+
     // Трава: светлые и тёмные пятна, пучки, цветы
     R(0, hz + 4, W, H - hz - 4, '#6eb767');
     const area = (W * (H - hz)) / 10000;
@@ -3467,6 +3493,36 @@ class PixelFarm {
       R(x - 3 * k, y - 11 * k, 2 * k, 2 * k, '#ffffff');
       R(x + 2 * k, y - 10 * k, 2 * k, 2 * k, '#ffffff');
     };
+    // Больше деталей на траве: стог, заборчик, указатель, дрова, тачка, валун
+    const bale = (x, y) => {
+      shadow(x, y, 18);
+      R(x - 11, y - 14, 22, 14, '#d9a93a'); R(x - 11, y - 14, 22, 3, '#f0c75e'); R(x - 11, y - 3, 22, 3, '#b0801f');
+      R(x - 5, y - 14, 2, 14, '#8a6014'); R(x + 4, y - 14, 2, 14, '#8a6014'); R(x - 9, y - 9, 3, 1, '#f6dc8a'); R(x + 1, y - 7, 3, 1, '#f6dc8a');
+    };
+    const fence = (x, y) => {
+      for (let i = 0; i < 4; i++) { R(x - 23 + i * 14, y - 14, 4, 16, '#8a5a30'); R(x - 23 + i * 14, y - 14, 4, 2, '#b9824a'); }
+      R(x - 23, y - 10, 46, 3, '#a8733a'); R(x - 23, y - 10, 46, 1, '#c99a5e'); R(x - 23, y - 4, 46, 3, '#a8733a');
+    };
+    const sign = (x, y) => {
+      shadow(x, y, 10);
+      R(x - 2, y - 30, 4, 30, '#6b4423'); R(x - 14, y - 30, 26, 10, '#c9954f'); R(x - 14, y - 30, 26, 2, '#e0b574');
+      R(x + 12, y - 28, 3, 6, '#c9954f'); R(x - 10, y - 26, 14, 2, '#6b4423');
+    };
+    const logs = (x, y) => {
+      shadow(x, y, 18);
+      R(x - 14, y - 8, 28, 8, '#8a5a30'); R(x - 14, y - 8, 28, 2, '#b57a3f'); R(x - 10, y - 16, 22, 8, '#7a4f25'); R(x - 10, y - 16, 22, 2, '#a8733a');
+      R(x - 14, y - 7, 3, 6, '#d9b27a'); R(x - 10, y - 15, 3, 6, '#d9b27a');
+    };
+    const barrow = (x, y) => {
+      shadow(x, y, 16);
+      R(x - 10, y - 20, 20, 4, '#e0b84a'); R(x - 12, y - 16, 24, 8, '#b0402a'); R(x - 12, y - 16, 24, 2, '#d9634a'); R(x - 12, y - 10, 24, 2, '#7a2a1a');
+      R(x - 4, y - 8, 8, 8, '#3a3a44'); R(x - 2, y - 6, 4, 4, '#9aa0aa'); R(x + 10, y - 20, 6, 2, '#5a3a1c'); R(x - 10, y - 8, 2, 8, '#5a3a1c');
+    };
+    const boulder = (x, y) => {
+      shadow(x, y, 22);
+      R(x - 16, y - 12, 32, 12, '#7d838c'); R(x - 12, y - 20, 24, 8, '#98a0aa'); R(x - 8, y - 24, 14, 4, '#b4bcc6'); R(x - 10, y - 18, 6, 3, '#cfd5dc');
+      R(x - 16, y - 4, 10, 4, '#5f9a4a'); R(x + 6, y - 12, 8, 3, '#5f9a4a');
+    };
     const kinds = [oak, oak, oak, pine, pine, bush, bush, rock, stump, shroom];
     const placed = [];
     const attempts = Math.round(area * 4);
@@ -3481,12 +3537,56 @@ class PixelFarm {
     const blockers = (this.sceneBlock || []).map((q) => ({ x0: q.x / S - 10, y0: q.y / S - 10, x1: (q.x + q.w) / S + 10, y1: (q.y + q.h) / S + 10 }));
     const hidden = (p) => blockers.some((q) => p.x + 34 * p.k > q.x0 && p.x - 34 * p.k < q.x1 && p.y + 8 > q.y0 && p.y - 72 * p.k < q.y1);
     const shown = placed.filter((p) => !hidden(p));
-    shown.sort((p, q) => p.y - q.y).forEach((p) => p.fn(Math.round(p.x), Math.round(p.y), p.k));
-    // Для декора: где стоят деревья (big) и мелочь (кусты, камни, пеньки, грибы), в экранных пикселях
-    this.sceneryObs = shown.map((p) => {
-      const big = p.fn === oak || p.fn === pine;
-      const hw = (big ? 28 : 14) * p.k;
-      const up = (big ? 68 : 16) * p.k;
+
+    // Свой генератор случайных чисел: деревья выше от этого не сдвигаются. Не лезем на здания, пруд и места секретных зданий.
+    const r2 = mulberry32(2026);
+    const zones = (this._secretZones || []).map((q) => ({ x0: q.x / S - 8, y0: q.y / S - 8, x1: (q.x + q.w) / S + 8, y1: (q.y + q.h) / S + 8 }));
+    const clear = (x, y, hw, up) => !blockers.some((q) => x + hw > q.x0 && x - hw < q.x1 && y + 8 > q.y0 && y - up < q.y1) &&
+      !zones.some((q) => x + hw > q.x0 && x - hw < q.x1 && y + 8 > q.y0 && y - up < q.y1) &&
+      !(Math.abs(x - pondX) < prx + 40 + hw && Math.abs(y - pondY) < pry + 40);
+    // пучки высокой травы
+    for (let i = 0, n = Math.round(area * 0.7); i < n; i++) {
+      const x = Math.round(12 + r2() * (W - 24));
+      const y = Math.round(hz + 20 + r2() * Math.max(10, H - hz - 80));
+      if (Math.abs(x - pondX) < prx + 10 && Math.abs(y - pondY) < pry + 10) continue;
+      for (let j = 0; j < 4; j++) {
+        const hh = 7 + (j % 2) * 4;
+        R(x + j * 3 - 5, y - hh, 2, hh, j % 2 ? '#3f8f45' : '#4f9a4a'); R(x + j * 3 - 5, y - hh, 1, 3, '#8fd68a');
+      }
+    }
+    // полянки диких цветов
+    const patchCols = ['#ff6b6b', '#ffd166', '#c59bff', '#9fd3ff', '#ffffff', '#ff9ad5'];
+    for (let i = 0, n = Math.round(area / 3.5); i < n; i++) {
+      const x = 20 + r2() * (W - 40);
+      const y = hz + 24 + r2() * Math.max(10, H - hz - 120);
+      const col = patchCols[Math.floor(r2() * patchCols.length)];
+      if (!clear(x, y, 24, 8)) continue;
+      for (let j = 0; j < 7; j++) {
+        const fx = Math.round(x + (r2() - 0.5) * 48);
+        const fy = Math.round(y + (r2() - 0.5) * 18);
+        R(fx, fy + 4, 1, 3, '#3f8f45'); R(fx - 2, fy, 2, 2, col); R(fx + 2, fy, 2, 2, col); R(fx, fy - 2, 2, 2, col); R(fx, fy + 2, 2, 2, col); R(fx, fy, 2, 2, '#fff3a0');
+      }
+    }
+    // предметы: стог, заборчик, указатель, дрова, тачка, валун
+    const heavy = [[bale, 12, 16], [fence, 26, 18], [sign, 16, 32], [logs, 15, 18], [barrow, 14, 20], [boulder, 17, 26]];
+    const extras = [];
+    const want = Math.max(3, Math.round(area / 8));
+    for (let tries = 0; extras.length < want && tries < 400; tries++) {
+      const [fn, hw, up] = heavy[extras.length % heavy.length];
+      const x = 30 + r2() * (W - 60);
+      const y = hz + 50 + r2() * Math.max(10, H - hz - 160);
+      if (!clear(x, y, hw, up)) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < 64) || extras.some((e) => Math.hypot(e.x - x, e.y - y) < 70)) continue;
+      extras.push({ x, y, k: 1, fn, hw, up, big: true });
+    }
+
+    const all = shown.concat(extras);
+    all.sort((p, q) => p.y - q.y).forEach((p) => p.fn(Math.round(p.x), Math.round(p.y), p.k));
+    // Для декора: где стоят деревья и предметы (big) и мелочь (кусты, камни, пеньки, грибы), в экранных пикселях
+    this.sceneryObs = all.map((p) => {
+      const big = p.big || p.fn === oak || p.fn === pine;
+      const hw = p.hw || (big ? 28 : 14) * p.k;
+      const up = p.up || (big ? 68 : 16) * p.k;
       return { x: (p.x - hw) * S, y: (p.y - up) * S, w: hw * 2 * S, h: (up + 8) * S, big };
     });
 
@@ -4301,7 +4401,9 @@ class PixelFarm {
     const spr = this.bldSprites && this.bldSprites[b.id];
     if (spr) {
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
+      // сильно сжатый рисунок (телефон) без сглаживания теряет пиксели и выглядит сломанным; на ПК всё как раньше
+      ctx.imageSmoothingEnabled = box.k < 0.6;
+      ctx.imageSmoothingQuality = 'high';
       ctx.translate(box.ox, box.oy);
       ctx.scale(box.k, box.k);
       this.drawLevelBack(b.lvl || 1, now);
@@ -6582,26 +6684,44 @@ function installDecor(PF) {
     },
   };
 
+  const PADPX = 1;
+  const FULL = SZ + 2 * PADPX; // холст с запасом по краям: контур не обрезается (раньше верх ёлки и струи были «срезаны»)
   const sprites = {};
+  const bigs = {};
   const spr = (id) => {
     if (!sprites[id]) {
       const c = document.createElement('canvas');
-      c.width = SZ;
-      c.height = SZ;
+      c.width = FULL;
+      c.height = FULL;
       const g = c.getContext('2d');
+      g.translate(PADPX, PADPX);
       ART[id].draw((x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); });
+      g.setTransform(1, 0, 0, 1, 0, 0);
       // тёмный контур вокруг всего рисунка
-      const d = g.getImageData(0, 0, SZ, SZ).data;
-      const solid = (x, y) => x >= 0 && y >= 0 && x < SZ && y < SZ && d[(y * SZ + x) * 4 + 3] > 0;
+      const d = g.getImageData(0, 0, FULL, FULL).data;
+      const solid = (x, y) => x >= 0 && y >= 0 && x < FULL && y < FULL && d[(y * FULL + x) * 4 + 3] > 0;
       g.fillStyle = LINE;
-      for (let y = 0; y < SZ; y++) {
-        for (let x = 0; x < SZ; x++) {
+      for (let y = 0; y < FULL; y++) {
+        for (let x = 0; x < FULL; x++) {
           if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) g.fillRect(x, y, 1, 1);
         }
       }
       sprites[id] = c;
     }
     return sprites[id];
+  };
+  // Копия в 8 раз крупнее: при дробном размере (телефон) рисунок сжимается ровно, а не «ломается» из-за пропавших пикселей
+  const bigSpr = (id) => {
+    if (!bigs[id]) {
+      const c = document.createElement('canvas');
+      c.width = FULL * 8;
+      c.height = FULL * 8;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.drawImage(spr(id), 0, 0, c.width, c.height);
+      bigs[id] = c;
+    }
+    return bigs[id];
   };
   P.decorIcon = function (id) { return spr(id).toDataURL(); };
   // Масштаб рисунка: на ПК как раньше; на телефоне (мелкая клетка) крупнее, шагами по 0.5
@@ -6667,7 +6787,8 @@ function installDecor(PF) {
       const fh = FLAGS_H * k;
       const placed = [];
       const spots = [];
-      const fits = (x, y, w, h, pad, extra) => x >= 4 && y >= 4 && x + w <= right - 4 && y + h <= this.ch - 4 &&
+      const topY = Math.max(4, Math.round((this.horizon || 0) + 2 + k)); // выше горизонта (небо и холмы) вещи не ставим
+      const fits = (x, y, w, h, pad, extra) => x >= 4 && y >= topY && x + w <= right - 4 && y + h <= this.ch - 4 &&
         !hit(obs, x, y, w, h, 4) && !hit(extra, x, y, w, h, 2) && !hit(placed, x, y, w, h, pad);
       const gateY = Math.round(Y0 + FH + m * 0.85);
       const gateWish = [[Math.round(gateX + t * 0.5 + 12), gateY], [Math.round(gateX - t * 0.5 - 12 - s), gateY]];
@@ -6683,7 +6804,7 @@ function installDecor(PF) {
           if (id === 'mailbox') best = gateWish.find(([x, y]) => fits(x, y, w, h, 6, extra));
           if (best) return;
           let bs = -Infinity;
-          for (let y = 4; y <= this.ch - h - 4; y += step) {
+          for (let y = topY; y <= this.ch - h - 4; y += step) {
             for (let x = 4; x <= right - w - 4; x += step) {
               if (!fits(x, y, w, h, 6, extra)) continue;
               const cx = x + w / 2;
@@ -6770,7 +6891,11 @@ function installDecor(PF) {
         ctx.fillStyle = gr;
         ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
       }
-      ctx.drawImage(spr(p.id), x, y, SZ * k, SZ * k);
+      const whole = Number.isInteger(k);
+      ctx.imageSmoothingEnabled = !whole;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(whole ? spr(p.id) : bigSpr(p.id), Math.round(x - PADPX * k), Math.round(y - PADPX * k), Math.round(FULL * k), Math.round(FULL * k));
+      ctx.imageSmoothingEnabled = false;
 
       // живые мелочи
       if (p.id === 'bench') {
