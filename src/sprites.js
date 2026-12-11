@@ -245,7 +245,45 @@ function drawStar(ctx) {
   });
 }
 
-const DRAW = { apple: drawApple, peach: drawPeach, dragon: drawDragon, pear: drawPear, pineapple: drawPineapple, phoenix: drawPhoenix, star: drawStar };
+
+// Галактический плод: тёмно-синий шар со спиральной галактикой
+function drawGalactic(ctx) {
+  const cx = 12;
+  const cy = 12;
+  const body = disc(cx, cy, 8.6);
+  fillShape(ctx, disc(cx, cy, 11.5), 'rgba(120, 200, 255, 0.25)'); // сияние
+  fillShape(ctx, disc(cx, cy, 9.6), '#0a0a3a'); // контур
+  fillShape(ctx, body, '#1c2a9a'); // тело
+  fillShape(ctx, (x, y) => body(x, y) && (x - 14.5) ** 2 + (y - 15) ** 2 > 7.5 ** 2, '#101a6a'); // тень справа снизу
+  fillShape(ctx, disc(cx - 0.5, cy - 0.5, 5.8), '#3f6fe0'); // светлая середина
+  // два спиральных рукава
+  for (let k = 0; k < 2; k++) {
+    for (let r = 2; r <= 8; r += 0.5) {
+      const a = 0.4 + k * Math.PI + r * 0.5;
+      const x = Math.round(cx + Math.cos(a) * r);
+      const y = Math.round(cy + Math.sin(a) * r * 0.75);
+      if (!body(x + 0.5, y + 0.5)) continue;
+      const col = r < 3.5 ? '#fff3a0' : r < 6 ? '#9fe6ff' : '#c9b8ff';
+      px(ctx, x, y, col);
+      if (r > 3 && r < 7) px(ctx, x, y + 1, col);
+    }
+  }
+  // ядро
+  fillShape(ctx, disc(cx, cy, 1.9), '#fff3a0');
+  fillShape(ctx, disc(cx, cy, 0.9), '#ffffff');
+  // звёзды внутри шара
+  [[7, 8], [17, 8], [16, 17], [8, 16], [12, 5], [12, 19]].forEach(([x, y]) => px(ctx, x, y, '#ffffff'));
+  px(ctx, 6, 12, '#7efff5');
+  px(ctx, 18, 12, '#7efff5');
+  // блик на шаре
+  [[7, 6], [8, 5], [9, 4]].forEach(([x, y]) => px(ctx, x, y, '#c9e4ff'));
+  // искры снаружи
+  sparkle(ctx, 3, 4, '#ffffff');
+  sparkle(ctx, 21, 19, '#9fe6ff');
+  px(ctx, 20, 4, '#ffffff');
+}
+
+const DRAW = { apple: drawApple, peach: drawPeach, dragon: drawDragon, pear: drawPear, pineapple: drawPineapple, phoenix: drawPhoenix, star: drawStar, galactic: drawGalactic };
 
 // Ключи культур (id из data.js), для которых есть красивый спрайт
 export const FRUIT_SPRITE_IDS = Object.keys(DRAW);
