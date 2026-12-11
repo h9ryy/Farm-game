@@ -379,6 +379,14 @@ html, body {
 .up-buy.can { background: #2ed573; color: #ffffff; }
 .up-buy:disabled { cursor: default; opacity: 0.8; }
 
+/* Подсказка «нажми сюда» в магазине: один раз, подсвеченная карточка, стрелка у кнопки и строка сверху */
+.guide-banner { background: #fff3c4; border: 3px solid #ffb703; color: #5a3a1c; font-size: 9px; line-height: 1.5; text-align: center; padding: 8px; margin: 0 0 10px; }
+.up-card.guide { border-color: #ffb703; box-shadow: 0 0 0 3px rgba(255, 183, 3, 0.45); }
+.up-card.guide .up-buy { position: relative; animation: guidePulse 0.8s infinite alternate; }
+.up-card.guide .up-buy::before { content: '👉'; position: absolute; right: 100%; top: 50%; margin-right: 4px; font-size: 20px; line-height: 1; animation: guideBob 0.6s infinite alternate; }
+@keyframes guideBob { from { transform: translate(-8px, -50%); } to { transform: translate(2px, -50%); } }
+@keyframes guidePulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
 .shop-title { font-size: 10px; color: #8c6239; margin: 14px 0 8px; }
 .shop-title:first-child { margin-top: 0; }
 

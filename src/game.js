@@ -773,6 +773,7 @@ class PixelFarm {
     this.winT = -1; // сколько секунд идёт экран «Игра пройдена» (-1 = не идёт)
     this.gameWon = false;
     this.decor = []; // купленный декор (id)
+    this.guides = {}; // подсказки «куда нажать», которые уже показывали (каждая один раз)
     this.hoveredPlot = null;
     this.lastTime = performance.now();
 
@@ -1943,6 +1944,8 @@ class PixelFarm {
         let msg;
         if (need > tier) msg = need === 3 ? '🌌 ТОЛЬКО МИФИЧЕСКИЕ' : need === 2 ? '⭐ ТОЛЬКО ЗОЛОТЫЕ' : 'НУЖНА УЛУЧШЕННАЯ';
         else msg = tier === 3 ? '🌌 ТУТ ТОЛЬКО МИФИЧЕСКИЕ' : tier === 2 ? '⭐ ТУТ ТОЛЬКО ЗОЛОТЫЕ' : 'ТУТ ТОЛЬКО ОСОБЫЕ';
+        // первый раз вместо надписи ведём игрока в магазин к нужному улучшению (один раз на каждый случай)
+        if (need > tier && this.guideToShop && this.guideToShop(need, crop)) return;
         sound.playClick();
         this.addFloatingText(cx, cy, msg, '#ffde59', 9);
         return;
@@ -2043,21 +2046,8 @@ class PixelFarm {
   }
 
   // Повышение уровня: надпись, что открылось, сундук за «пустые» уровни
-  // Золотые и мифические грядки переходят на новый плод, когда он открылся (иначе доход застревает на старом)
-  promoteCrops(levelBefore) {
-    const fresh = Object.values(CROPS).filter((c) => c.levelReq > levelBefore && c.levelReq <= this.level);
-    if (fresh.length === 0) return;
-    this.plots.forEach((plot) => {
-      if (!plot.premium || !plot.lastCrop) return;
-      const cur = CROPS[plot.lastCrop];
-      const best = fresh.filter((c) => this.canPlant(plot, c)).reduce((a, c) => (!a || c.sellPrice > a.sellPrice ? c : a), null);
-      if (best && (!cur || best.sellPrice > cur.sellPrice)) plot.lastCrop = best.id;
-    });
-  }
-
   checkLevelUp(levelBefore) {
     if (this.level <= levelBefore) return;
-    this.promoteCrops(levelBefore);
     this.buzz(40);
     sound.playUnlock();
     this.addFloatingText(this.cw / 2, this.ch / 2, `УРОВЕНЬ ${this.level}!`, '#ffde59', 20);
@@ -2608,7 +2598,7 @@ class PixelFarm {
       won: this.gameWon,
       dragon: this.dragonSave ? this.dragonSave() : null,
       decor: this.decor,
-      promoted: true,
+      guides: this.guides,
       plots: this.plots.map((p) => ({
         x: p.x,
         y: p.y,
@@ -2677,6 +2667,7 @@ class PixelFarm {
       this.gameWon = !!saved.won || this.hasBuilding('wheel');
       if (this.restoreDragon) this.restoreDragon(saved);
       this.decor = Array.isArray(saved.decor) ? saved.decor.filter((id) => DECOR.some((d) => d.id === id)) : [];
+      this.guides = saved.guides && typeof saved.guides === 'object' ? { ...saved.guides } : {};
       this.tutorialDone = !!saved.tutorialDone;
       if (Array.isArray(saved.plots)) {
         // Старые координаты грядок из версии 2 (по номеру)
@@ -2715,7 +2706,6 @@ class PixelFarm {
       this.tutorialDone = true;
     }
 
-    if (!saved.promoted) this.promoteCrops(0); // один раз подтягиваем грядки к лучшему плоду
     this.relocateBuildings();
     this.updateUI();
     this.resize(true);
@@ -6966,10 +6956,88 @@ function installDecor(PF) {
   };
 }
 
+// ======================= ПОДСКАЗКА «КУДА НАЖАТЬ» =======================
+// Игрок тапает тыкву (виноград, золотой или мифический плод) по грядке, куда это сажать нельзя. Первый раз вместо надписи
+// над грядкой открывается магазин на нужной вкладке: карточка нужного улучшения подсвечена, у кнопки стрелка 👉 и короткая
+// строка сверху. Один раз на каждый случай (улучшенная / золотая / мифическая), флаги в сохранении (поле guides).
+// Дальше при такой же ошибке просто обычная надпись. Если игрок уже сделал это улучшение раньше, подсказки тоже нет.
+function installGuide(PF) {
+  const P = PF.prototype;
+  const modalEl = () => document.getElementById('shopModal');
+  const listEl = () => document.getElementById('upgradeList');
+
+  P.guideToShop = function (need, crop) {
+    const key = need === 1 ? 'plotup' : need === 2 ? 'goldup' : need === 3 ? 'mythup' : null;
+    if (!key) return false;
+    this.guides = this.guides || {};
+    if (this.guides[key]) return false;
+    this.guides[key] = 1; // «один раз»: помечаем сразу, даже если подсказку не показали
+    const has = (f) => this.plots.some(f);
+    const done = key === 'plotup' ? has((p) => p.upgraded || p.premium || p.mythic) : key === 'goldup' ? has((p) => p.premium || p.mythic) : has((p) => p.mythic);
+    if (done) return false;
+    let target = key;
+    let tab = 'upgrades';
+    if (key === 'goldup' && !has((p) => this.canMakeGolden(p))) { target = 'golden'; tab = 'plots'; } // нет синих грядок: купить золотую
+    const what = { plotup: 'улучшенной', goldup: 'золотой', mythup: 'мифической' }[key];
+    this._guide = { target, tab, text: `${crop.icon} растёт только на ${what} грядке`, scrolled: false };
+    this.watchGuide();
+    sound.ensureContext();
+    sound.playClick();
+    this._shopTab = tab;
+    this._shopKey = '';
+    modalEl().classList.remove('hidden');
+    this.renderShop();
+    this.saveGame();
+    return true;
+  };
+
+  // Подсказку убираем, когда магазин закрыт или игрок нажал любую кнопку покупки
+  P.watchGuide = function () {
+    if (this._guideWatch) return;
+    this._guideWatch = true;
+    new MutationObserver(() => { if (modalEl().classList.contains('hidden')) this.clearGuide(); }).observe(modalEl(), { attributes: true, attributeFilter: ['class'] });
+    listEl().addEventListener('click', (e) => { if (this._guide && e.target.closest('[data-up]')) this.clearGuide(); }, true);
+  };
+
+  P.clearGuide = function () {
+    this._guide = null;
+    const list = listEl();
+    if (!list) return;
+    list.querySelectorAll('.guide').forEach((el) => el.classList.remove('guide'));
+    list.querySelectorAll('.guide-banner').forEach((el) => el.remove());
+  };
+
+  P.applyGuide = function () {
+    const g = this._guide;
+    if (!g) return;
+    const list = listEl();
+    if (modalEl().classList.contains('hidden') || !list || (this._shopTab || 'plots') !== g.tab) return;
+    const btn = list.querySelector(`[data-up="${g.target}"]`);
+    const card = btn && btn.closest('.up-card');
+    if (!card) return;
+    card.classList.add('guide');
+    if (!list.querySelector('.guide-banner')) {
+      const b = document.createElement('div');
+      b.className = 'guide-banner';
+      b.textContent = g.text;
+      const tabs = list.querySelector('.shop-tabs');
+      list.insertBefore(b, tabs ? tabs.nextSibling : list.firstChild);
+    }
+    if (!g.scrolled) { g.scrolled = true; card.scrollIntoView({ block: 'center' }); }
+  };
+
+  const baseRenderShop = P.renderShop;
+  P.renderShop = function () {
+    baseRenderShop.call(this);
+    if (this._guide) this.applyGuide();
+  };
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   installExtras(PixelFarm);
   installSecrets(PixelFarm);
   installDecor(PixelFarm);
   installFruitIcons(PixelFarm);
+  installGuide(PixelFarm);
   window.pixelFarm = new PixelFarm();
 });
