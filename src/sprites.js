@@ -194,7 +194,7 @@ const PHOENIX_ROWS = [
   '.....hhhhhhhhhhhhhh.....',
 ];
 
-// Стартовые грядки
+// Отрисовка плода феникса
 function drawPhoenix(ctx) {
   PHOENIX_ROWS.forEach((row, y) => {
     for (let x = 0; x < S; x++) {

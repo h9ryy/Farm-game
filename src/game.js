@@ -13,7 +13,7 @@ const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1270, 2150, 3200, 4300, 5600, 
 const LEVEL_CHESTS = [21, 24];
 const MAX_LEVEL = LEVEL_XP.length - 1;
 // Перед выпуском игры поставь false: отключит служебные адреса ?reset и ?win
-const DEV_TOOLS = true;
+const DEV_TOOLS = false;
 const AD_BONUS_SECONDS = 60; // длительность бонуса за рекламу (x2 доход + автосбор)
 const MAX_SPAN = 8;   // ферму можно строить в любую сторону, но рамка вокруг всего не больше 8x8 клеток
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
@@ -3281,36 +3281,6 @@ class PixelFarm {
     });
     ctx.globalAlpha = 1;
     ctx.restore();
-    // Надпись «ИГРА ПРОЙДЕНА» убрана: после колеса есть секретные здания, игра продолжается (drawWinBanner оставлен на случай возврата)
-  }
-
-  drawWinBanner() {
-    const t = this.winT;
-    if (t < 0 || t > 5) return;
-    const ctx = this.ctx;
-    const W = this.cw;
-    const H = this.ch;
-    const fade = Math.min(1, t / 0.3, (5 - t) / 0.7);
-    const grow = 0.6 + 0.4 * Math.min(1, t / 0.5);
-    const pulse = 1 + 0.03 * Math.sin(t * 6);
-    const fs = Math.max(16, Math.min(48, W / 18)) * grow * pulse;
-    const cx = W / 2;
-    const cy = H * 0.42;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, fade);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const line = (text, y, size, color, shadow) => {
-      ctx.font = `${Math.round(size)}px 'Press Start 2P', ${EMOJI_FONT}`;
-      ctx.fillStyle = shadow;
-      ctx.fillText(text, Math.round(cx) + Math.max(2, size / 10), Math.round(y) + Math.max(2, size / 10));
-      ctx.fillStyle = color;
-      ctx.fillText(text, Math.round(cx), Math.round(y));
-    };
-    line('ИГРА ПРОЙДЕНА!', cy, fs, '#ffd23f', '#7a2d00');
-    line('Поздравляем!', cy + fs * 1.3, Math.max(10, fs * 0.42), '#ffffff', '#000000');
-    line('Играй дальше или начни заново в настройках ⚙️', cy + fs * 2.1, Math.max(8, fs * 0.28), '#c8f7dc', '#000000');
-    ctx.restore();
   }
 
   // ---------- ФОН ----------
@@ -4344,43 +4314,6 @@ class PixelFarm {
     ctx.fillRect(-8, -8, 112, 112);
   }
 
-  // Флажок и искры поверх здания
-  drawLevelFront(lvl, now) {
-    if (lvl < 2) return;
-    const ctx = this.ctx;
-    const gold = lvl >= 3;
-    const main = gold ? '#ffd23f' : '#cfd8e6';
-    const dark = gold ? '#7a4d00' : '#4a5668';
-    const wave = Math.round(Math.sin(now / 260));
-    ctx.fillStyle = '#2e1a0e';
-    ctx.fillRect(7, 4, 3, 30);
-    ctx.fillStyle = '#c9ced6';
-    ctx.fillRect(8, 5, 1, 28);
-    ctx.fillStyle = dark;
-    ctx.fillRect(10, 5, 17 + wave, 12);
-    ctx.fillStyle = main;
-    ctx.fillRect(10, 6, 15 + wave, 9);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(12, 7, 4, 2);
-    if (gold) {
-      ctx.fillStyle = '#7a4d00';
-      ctx.fillRect(19, 8, 1, 5);
-      ctx.fillRect(17, 10, 5, 1);
-    }
-    const n = gold ? 6 : 3;
-    for (let i = 0; i < n; i++) {
-      const tw = 0.5 + 0.5 * Math.sin(now / 240 + i * 2.1);
-      const a = now / 1400 + (i * Math.PI * 2) / n;
-      const x = Math.round(48 + Math.cos(a) * 40);
-      const y = Math.round(50 + Math.sin(a) * 34);
-      ctx.globalAlpha = 0.35 + 0.65 * tw;
-      ctx.fillStyle = gold ? '#fff3a0' : '#ffffff';
-      ctx.fillRect(x - 1, y, 3, 1);
-      ctx.fillRect(x, y - 1, 1, 3);
-    }
-    ctx.globalAlpha = 1;
-  }
-
   drawBuilding(b) {
     const ctx = this.ctx;
     const S = BASE;
@@ -4476,17 +4409,6 @@ class PixelFarm {
     } else if (b.id === 'alchemist') {
       if (b.boost > 0) pill(`×${SET.alchemistMult} ${Math.ceil(b.boost)}с`, '#8a63e8');
       else bar(b.t / SET.alchemistInterval, '#c9b8ff');
-    }
-    // значок уровня здания
-    if (false) {
-      const lx = box.fx + box.fw - 22;
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(lx, box.fy + 2, 22, 11);
-      ctx.fillStyle = b.lvl >= 3 ? '#ffd23f' : '#c9d3e3';
-      ctx.fillRect(lx + 1, box.fy + 3, 20, 9);
-      ctx.font = `7px 'Press Start 2P', ${EMOJI_FONT}`;
-      ctx.fillStyle = '#4a2800';
-      ctx.fillText(`УР${b.lvl}`, lx + 11, box.fy + 8);
     }
   }
 
