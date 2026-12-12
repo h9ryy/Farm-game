@@ -2946,7 +2946,7 @@ class PixelFarm {
         done();
       },
       onError: () => {
-        if (!document.hidden) sound.setPaused(false);
+        if (!document.hidden) { sound.setPaused(false); sdk.gameplayStart(); }
         done();
         this.addFloatingText(this.cw / 2, this.ch / 2, t('РЕКЛАМА НЕДОСТУПНА'), '#ff8a8a', 12);
       },
