@@ -115,10 +115,17 @@ html, body {
 @media (min-height: 561px) {
   .sell-btn.ad-btn { font-size: 12px; padding: 18px 18px; }
 }
-.ad-btn:disabled { cursor: default; opacity: 0.85; }
-.ad-btn:disabled:not(.active) { filter: grayscale(0.6); }
-.ad-btn:disabled:active { transform: none; }
-.ad-btn + .sell-btn { margin-left: 0; }
+@media (min-height: 561px) and (min-width: 1400px) {
+  .sell-btn.ad-btn { font-size: 13px; }
+}
+@keyframes adAttention {
+  0%, 100% { scale: 1; filter: brightness(1); }
+  50% { scale: 1.06; filter: brightness(1.12); }
+}
+.sell-btn.ad-btn:not(:disabled):not(.active) { animation: adAttention 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sell-btn.ad-btn:not(:disabled):not(.active) { animation: none; }
+}
 
 .shop-btn {
   background: #fff8e7;

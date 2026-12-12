@@ -1713,6 +1713,12 @@ class PixelFarm {
     }
     await sdk.init();
     await this.loadSave();
+    // Смена языка перезагружает страницу: уже заработанный бонус рекламы переносим (только на оставшееся время)
+    try {
+      const until = Number(sessionStorage.getItem('pixel_farm_ad_until'));
+      sessionStorage.removeItem('pixel_farm_ad_until');
+      if (until > Date.now() && until - Date.now() <= AD_BONUS_SECONDS * 1000) this.adBonusUntil = until;
+    } catch (e) {}
     // Проверка поздней игры: открой игру с адресом вида http://127.0.0.1:5500/?rich (деньги и 20 уровень, перед релизом убрать)
     if (DEV_TOOLS && (window.location.search || '').includes('rich')) {
       this.coins = Math.max(this.coins, 5000000000);
@@ -2382,6 +2388,7 @@ class PixelFarm {
     langBtn.addEventListener('click', async () => {
       sound.playClick();
       saveLang(lang === 'ru' ? 'en' : 'ru');
+      try { if (this.adBonusActive()) sessionStorage.setItem('pixel_farm_ad_until', String(this.adBonusUntil)); } catch (e) {}
       try { await Promise.race([this.saveGame(), new Promise((res) => setTimeout(res, 1500))]); } catch (e) {}
       window.location.reload();
     });
