@@ -5,6 +5,7 @@
 import { sound } from './audio.js';
 import { addGrowArt } from './growart.js';
 import { BUILDINGS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, MYTHIC_COSTS, PLOT_UPGRADE_BASE } from './data.js';
+import { t } from './i18n.js';
 
 const BASE = 96; // размер грядки при рисовании (как в game.js)
 const MOVE_SHARE = 0.1; // сколько стоит перенос от цены (0.1 = 10%)
@@ -245,7 +246,7 @@ export function installExtras(PF) {
       const movable = new Set(this.plots.filter((p) => plotMoveSlots(this, p).length > 0));
       if (movable.size === 0) {
         sound.playClick();
-        this.addFloatingText(W / 2, H / 2, 'НЕКУДА ПЕРЕСТАВЛЯТЬ', '#ffde59', 12);
+        this.addFloatingText(W / 2, H / 2, t('НЕКУДА ПЕРЕСТАВЛЯТЬ'), '#ffde59', 12);
         return;
       }
       sound.playClick();
@@ -284,13 +285,13 @@ export function installExtras(PF) {
     const cy = py + this.tile / 2;
     if (!m.movable.has(plot)) {
       sound.playClick();
-      this.addFloatingText(cx, cy, 'НЕКУДА', '#ffde59', 10);
+      this.addFloatingText(cx, cy, t('НЕКУДА'), '#ffde59', 10);
       return;
     }
     const cost = this.plotMoveCost(plot);
     if (this.coins < cost) {
       sound.playClick();
-      this.addFloatingText(cx, cy, 'НЕТ МОНЕТ!', '#ff4d4d');
+      this.addFloatingText(cx, cy, t('НЕТ МОНЕТ!'), '#ff4d4d');
       return;
     }
     sound.playClick();
@@ -309,7 +310,7 @@ export function installExtras(PF) {
     const m = this.moving;
     if (!m || m.stage !== 'place' || !m.slots.some((s) => s.x === x && s.y === y)) return;
     if (this.coins < m.cost) {
-      this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+      this.addFloatingText(this.cw / 2, this.ch / 2, t('НЕТ МОНЕТ!'), '#ff4d4d', 14);
       this.moving = null;
       this.placing = false;
       this.updateUI();
@@ -328,7 +329,7 @@ export function installExtras(PF) {
     this._shopKey = '';
     this.resize();
     const { px, py } = this.plotPos(obj);
-    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, 'ПЕРЕСТАВЛЕНО!', '#7bed9f');
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('ПЕРЕСТАВЛЕНО!'), '#7bed9f');
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.buzz(30);
     sound.playUnlock();
@@ -376,12 +377,12 @@ export function installExtras(PF) {
     const el = document.getElementById('placeText');
     if (!el) return;
     if (m.stage === 'pick') {
-      el.textContent = 'Выбери грядку, которую переставить (10% от цены)';
+      el.textContent = t('Выбери грядку, которую переставить (10% от цены)');
     } else if (m.kind === 'plot') {
-      el.textContent = `Выбери новое место для грядки (💰${this.fmtNum(m.cost)})`;
+      el.textContent = t('Выбери новое место для грядки (💰{0})', this.fmtNum(m.cost));
     } else {
       const d = BUILDINGS[m.building.id];
-      el.textContent = `Выбери новое место: ${d.icon} ${d.name} (💰${this.fmtNum(m.cost)})`;
+      el.textContent = t('Выбери новое место: {0} {1} (💰{2})', d.icon, d.name, this.fmtNum(m.cost));
     }
   };
 
@@ -439,7 +440,7 @@ export function installExtras(PF) {
         const btn = document.createElement('button');
         btn.className = 'shop-tab';
         btn.dataset.tab = 'move';
-        btn.textContent = 'Перенос';
+        btn.textContent = t('Перенос');
         tabs.appendChild(btn);
       }
       return;
@@ -461,14 +462,14 @@ export function installExtras(PF) {
           </div>`;
 
     const movableCount = this.plots.filter((p) => plotMoveSlots(this, p).length > 0).length;
-    let html = '<div class="shop-title">ГРЯДКИ</div>' +
-      card(this.shopIcon('plot'), 'Переставить грядку', 'Выбери грядку и новое место. Перенос стоит 10% от цены грядки',
-        `Можно переставить: ${movableCount} из ${this.plots.length}`,
-        'mv:plot', movableCount > 0, movableCount === 0, movableCount > 0 ? 'ВЫБРАТЬ' : 'НЕКУДА');
+    let html = `<div class="shop-title">${t('ГРЯДКИ')}</div>` +
+      card(this.shopIcon('plot'), t('Переставить грядку'), t('Выбери грядку и новое место. Перенос стоит 10% от цены грядки'),
+        t('Можно переставить: {0} из {1}', movableCount, this.plots.length),
+        'mv:plot', movableCount > 0, movableCount === 0, movableCount > 0 ? t('ВЫБРАТЬ') : t('НЕКУДА'));
 
-    html += '<div class="shop-title">ЗДАНИЯ</div>';
+    html += `<div class="shop-title">${t('ЗДАНИЯ')}</div>`;
     if (this.buildings.length === 0) {
-      html += '<div class="up-desc">Зданий пока нет</div>';
+      html += `<div class="up-desc">${t('Зданий пока нет')}</div>`;
     }
     this.buildings.forEach((b) => {
       const def = BUILDINGS[b.id];
@@ -478,11 +479,11 @@ export function installExtras(PF) {
       const cost = this.buildingMoveCost(b.id);
       const hasSlots = buildingMoveSlots(this, b).length > 0;
       const can = hasSlots && this.coins >= cost;
-      html += card(this.shopIcon(iconKey), def.name, 'Переставить на другое место за 10% от цены здания',
-        `Уровень ${lvl}`, 'mv:b:' + b.id, can, !hasSlots, hasSlots ? '💰' + this.fmtNum(cost) : 'НЕТ МЕСТА', lvl > 1 ? 'built tier' + lvl : 'built');
+      html += card(this.shopIcon(iconKey), def.name, t('Переставить на другое место за 10% от цены здания'),
+        t('Уровень {0}', lvl), 'mv:b:' + b.id, can, !hasSlots, hasSlots ? '💰' + this.fmtNum(cost) : t('НЕТ МЕСТА'), lvl > 1 ? 'built tier' + lvl : 'built');
     });
 
-    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' Грядки'], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' Здания'], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' Улучшения'], ['decor', this.shopIcon('d:flowers', 'tab-ico') + ' Декор'], ['move', 'Перенос']];
+    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' ' + t('Грядки')], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' ' + t('Здания')], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' ' + t('Улучшения')], ['decor', this.shopIcon('d:flowers', 'tab-ico') + ' ' + t('Декор')], ['move', t('Перенос')]];
     const tabsHtml = '<div class="shop-tabs">' + tabs.map(([id, label]) =>
       `<button class="shop-tab ${tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('') + '</div>';
     document.getElementById('upgradeList').innerHTML = tabsHtml + html;

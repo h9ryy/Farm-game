@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Пиксельная Ферма</title>
   <link rel="stylesheet" href="style.css">
+  <!-- Пока язык не определён, страницу не показываем (иначе англоязычный игрок мельком увидит русский текст) -->
+  <style>html:not(.i18n-ready) body { visibility: hidden; }</style>
+  <script>setTimeout(function () { document.documentElement.classList.add('i18n-ready'); }, 6000);</script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌾</text></svg>">
 </head>
 <body>
@@ -21,15 +24,15 @@
           <span id="cropCountVal" class="hud-value green">0</span>
         </div>
         <div class="hud-box level-box">
-          <span class="hud-label">УР.<span id="levelVal">1</span></span>
+          <span class="hud-label"><span data-i18n>УР.</span><span id="levelVal">1</span></span>
           <div class="xp-bar"><div id="xpFill"></div></div>
         </div>
       </div>
       <div class="hud-row hud-actions">
         <button id="shopBtn" class="pixel-btn shop-btn">🛒</button>
         <button id="settingsBtn" class="pixel-btn shop-btn">⚙️</button>
-        <button id="adBtn" class="pixel-btn sell-btn ad-btn">🎬 x2 ДОХОД</button>
-        <button id="sellBtn" class="pixel-btn sell-btn">💰 ПРОДАТЬ</button>
+        <button id="adBtn" class="pixel-btn sell-btn ad-btn" data-i18n>🎬 x2 ДОХОД</button>
+        <button id="sellBtn" class="pixel-btn sell-btn" data-i18n>💰 ПРОДАТЬ</button>
       </div>
       <div class="quest-box">
         <div class="quest-top">
@@ -50,12 +53,12 @@
 
     <!-- Нижняя панель -->
     <footer class="hud-bottom">
-      <div id="hint" class="hint-box">
+      <div id="hint" class="hint-box" data-i18n>
         Выбери семена внизу и нажми на грядку. Когда вырастет — нажми ещё раз!
       </div>
       <div id="placeBanner" class="hint-box place-banner" style="display:none">
         <span id="placeText"></span>
-        <button id="placeCancel" class="pixel-btn cancel-btn">ГОТОВО</button>
+        <button id="placeCancel" class="pixel-btn cancel-btn" data-i18n>ГОТОВО</button>
       </div>
       <div id="seedBar" class="seed-bar"></div>
     </footer>
@@ -65,7 +68,7 @@
   <div id="shopModal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <span class="modal-title">УЛУЧШЕНИЯ</span>
+        <span class="modal-title" data-i18n>УЛУЧШЕНИЯ</span>
         <button id="shopClose" class="pixel-btn close-btn">✕</button>
       </div>
       <div id="upgradeList"></div>
@@ -76,16 +79,17 @@
   <div id="settingsModal" class="modal hidden">
     <div class="modal-card settings-card">
       <div class="modal-head">
-        <span class="modal-title">НАСТРОЙКИ</span>
+        <span class="modal-title" data-i18n>НАСТРОЙКИ</span>
         <button id="settingsClose" class="pixel-btn close-btn">✕</button>
       </div>
       <button id="soundBtn" class="pixel-btn settings-row settings-sound">🔊 ЗВУК: ВКЛ</button>
-      <button id="resetBtn" class="pixel-btn settings-row settings-danger">🗑 НАЧАТЬ ЗАНОВО</button>
+      <button id="langBtn" class="pixel-btn settings-row settings-sound">🌐 ЯЗЫК: РУССКИЙ</button>
+      <button id="resetBtn" class="pixel-btn settings-row settings-danger" data-i18n>🗑 НАЧАТЬ ЗАНОВО</button>
       <div id="resetConfirm" class="reset-confirm" style="display:none">
-        Весь прогресс будет удалён. Это нельзя отменить. Начать игру заново?
+        <span data-i18n>Весь прогресс будет удалён. Это нельзя отменить. Начать игру заново?</span>
         <div class="reset-row">
-          <button id="resetYes" class="pixel-btn settings-danger">ДА, УДАЛИТЬ</button>
-          <button id="resetNo" class="pixel-btn settings-sound">ОТМЕНА</button>
+          <button id="resetYes" class="pixel-btn settings-danger" data-i18n>ДА, УДАЛИТЬ</button>
+          <button id="resetNo" class="pixel-btn settings-sound" data-i18n>ОТМЕНА</button>
         </div>
       </div>
     </div>
@@ -96,15 +100,15 @@
     <div class="modal-card popup-card">
       <div id="popupTitle" class="modal-title"></div>
       <div id="popupBody" class="popup-body"></div>
-      <button id="popupBtn" class="pixel-btn popup-btn">ОК</button>
+      <button id="popupBtn" class="pixel-btn popup-btn" data-i18n>ОК</button>
     </div>
   </div>
 
   <!-- Телефон стоя: просим повернуть (показывается только на узких высоких экранах) -->
   <div id="rotateHint" class="rotate-hint">
     <div class="rotate-phone"></div>
-    <div class="rotate-title">ПОВЕРНИ ТЕЛЕФОН</div>
-    <div class="rotate-sub">Игра работает в горизонтальном положении</div>
+    <div class="rotate-title" data-i18n>ПОВЕРНИ ТЕЛЕФОН</div>
+    <div class="rotate-sub" data-i18n>Игра работает в горизонтальном положении</div>
   </div>
 
   <script src="/sdk.js"></script>

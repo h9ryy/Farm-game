@@ -7,7 +7,13 @@ export class YandexSDK {
     this.isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
   }
 
-  async init() {
+  // Инициализация выполняется один раз: язык нужен модулям до старта игры (i18n.js), а игра зовёт init() ещё раз
+  init() {
+    if (!this._initPromise) this._initPromise = this._init();
+    return this._initPromise;
+  }
+
+  async _init() {
     // Локально YaGames.init() не отвечает вне окна Яндекса, поэтому используем заглушку
     if (this.isLocal) {
       console.log('[SDK] Running locally on localhost -> using Local Mock');

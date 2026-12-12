@@ -4,6 +4,7 @@ import { installExtras } from './extras.js';
 import { installFruitIcons } from './fruiticons.js';
 import { makeFruitSprite, FRUIT_SPRITE_IDS } from './sprites.js';
 import { CROPS, START_PLOTS, PLOT_COSTS, GOLDEN_COSTS, GOLDEN_UPGRADE_BASE, GOLDEN_UPGRADE_MULT, MYTHIC_LEVEL, MYTHIC_MAX, MYTHIC_CAPS, MYTHIC_COSTS, MYTHIC_NEIGHBOR_BONUS, BUILDING_LEVEL_MAX, BUILDING_LEVEL_COSTS, PLOT_UPGRADE_BASE, PLOT_UPGRADE_MULT, NEIGHBOR_BONUS, GROW_SCALE, BUILDINGS, BUILDING_SETTINGS, UPGRADES, SECRET_BUILDING, SECRET_TOWER, SECRET_GATE, DECOR } from './data.js';
+import { t, decimal, lang, saveLang } from './i18n.js';
 
 // Опыт, нужный для каждого уровня (индекс = уровень)
 // Опыт за сбор зависит от времени роста культуры (см. xpOf). Нужно для каждого уровня (индекс = уровень)
@@ -37,36 +38,36 @@ const GOLDEN_PRICES = GOLDEN_COSTS.length >= GOLDEN_BOUGHT_MAX
 // Быстрые цели идут по порядку. stat: harvested, earned, upgrades, plots (накопительно за всё время)
 // или текущее состояние: level, buildings, golden, mill, late. target: сколько нужно, reward: монеты.
 const QUESTS = [
-  { stat: 'plots', target: 1, reward: 150, text: 'Купи 1 грядку' },
-  { stat: 'harvested', target: 30, reward: 200, text: 'Собери 30 урожаев' },
-  { stat: 'earned', target: 500, reward: 300, text: 'Заработай 500 монет' },
-  { stat: 'plots', target: 3, reward: 500, text: 'Купи 3 грядки' },
-  { stat: 'upgrades', target: 1, reward: 400, text: 'Купи первое улучшение' },
-  { stat: 'harvested', target: 100, reward: 800, text: 'Собери 100 урожаев' },
-  { stat: 'earned', target: 3000, reward: 1200, text: 'Заработай 3000 монет' },
-  { stat: 'plots', target: 6, reward: 2000, text: 'Купи 6 грядок' },
-  { stat: 'buildings', target: 1, reward: 2500, text: 'Построй первое здание' },
-  { stat: 'level', target: 6, reward: 4000, text: 'Достигни 6 уровня' },
-  { stat: 'harvested', target: 250, reward: 5000, text: 'Собери 250 урожаев' },
-  { stat: 'earned', target: 25000, reward: 8000, text: 'Заработай 25000 монет' },
-  { stat: 'upgrades', target: 5, reward: 12000, text: 'Купи 5 улучшений' },
-  { stat: 'plots', target: 12, reward: 18000, text: 'Купи 12 грядок' },
-  { stat: 'level', target: 9, reward: 35000, text: 'Достигни 9 уровня' },
-  { stat: 'earned', target: 250000, reward: 60000, text: 'Заработай 250 тысяч монет' },
-  { stat: 'buildings', target: 3, reward: 100000, text: 'Построй 3 здания' },
-  { stat: 'golden', target: 1, reward: 250000, text: 'Получи золотую грядку' },
-  { stat: 'earned', target: 3000000, reward: 500000, text: 'Заработай 3 млн монет' },
-  { stat: 'mill', target: 1, reward: 1000000, text: 'Построй мельницу' },
-  { stat: 'earned', target: 20000000, reward: 3000000, text: 'Заработай 20 млн монет' },
-  { stat: 'late', target: 1, reward: 5000000, text: 'Построй замок, фонтан или колесо' },
-  { stat: 'earned', target: 100000000, reward: 6000000, text: 'Заработай 100 млн монет' },
-  { stat: 'mythic', target: 1, reward: 20000000, text: 'Получи мифическую грядку' },
-  { stat: 'level', target: 20, reward: 30000000, text: 'Достигни 20 уровня' },
-  { stat: 'earned', target: 1000000000, reward: 60000000, text: 'Заработай 1 млрд монет' },
-  { stat: 'mythic', target: 5, reward: 150000000, text: 'Получи 5 мифических грядок' },
-  { stat: 'earned', target: 5000000000, reward: 300000000, text: 'Заработай 5 млрд монет' },
-  { stat: 'level', target: 25, reward: 500000000, text: 'Достигни 25 уровня' },
-  { stat: 'mythic', target: 10, reward: 1000000000, text: 'Получи 10 мифических грядок' },
+  { stat: 'plots', target: 1, reward: 150, text: t('Купи 1 грядку') },
+  { stat: 'harvested', target: 30, reward: 200, text: t('Собери 30 урожаев') },
+  { stat: 'earned', target: 500, reward: 300, text: t('Заработай 500 монет') },
+  { stat: 'plots', target: 3, reward: 500, text: t('Купи 3 грядки') },
+  { stat: 'upgrades', target: 1, reward: 400, text: t('Купи первое улучшение') },
+  { stat: 'harvested', target: 100, reward: 800, text: t('Собери 100 урожаев') },
+  { stat: 'earned', target: 3000, reward: 1200, text: t('Заработай 3000 монет') },
+  { stat: 'plots', target: 6, reward: 2000, text: t('Купи 6 грядок') },
+  { stat: 'buildings', target: 1, reward: 2500, text: t('Построй первое здание') },
+  { stat: 'level', target: 6, reward: 4000, text: t('Достигни 6 уровня') },
+  { stat: 'harvested', target: 250, reward: 5000, text: t('Собери 250 урожаев') },
+  { stat: 'earned', target: 25000, reward: 8000, text: t('Заработай 25000 монет') },
+  { stat: 'upgrades', target: 5, reward: 12000, text: t('Купи 5 улучшений') },
+  { stat: 'plots', target: 12, reward: 18000, text: t('Купи 12 грядок') },
+  { stat: 'level', target: 9, reward: 35000, text: t('Достигни 9 уровня') },
+  { stat: 'earned', target: 250000, reward: 60000, text: t('Заработай 250 тысяч монет') },
+  { stat: 'buildings', target: 3, reward: 100000, text: t('Построй 3 здания') },
+  { stat: 'golden', target: 1, reward: 250000, text: t('Получи золотую грядку') },
+  { stat: 'earned', target: 3000000, reward: 500000, text: t('Заработай 3 млн монет') },
+  { stat: 'mill', target: 1, reward: 1000000, text: t('Построй мельницу') },
+  { stat: 'earned', target: 20000000, reward: 3000000, text: t('Заработай 20 млн монет') },
+  { stat: 'late', target: 1, reward: 5000000, text: t('Построй замок, фонтан или колесо') },
+  { stat: 'earned', target: 100000000, reward: 6000000, text: t('Заработай 100 млн монет') },
+  { stat: 'mythic', target: 1, reward: 20000000, text: t('Получи мифическую грядку') },
+  { stat: 'level', target: 20, reward: 30000000, text: t('Достигни 20 уровня') },
+  { stat: 'earned', target: 1000000000, reward: 60000000, text: t('Заработай 1 млрд монет') },
+  { stat: 'mythic', target: 5, reward: 150000000, text: t('Получи 5 мифических грядок') },
+  { stat: 'earned', target: 5000000000, reward: 300000000, text: t('Заработай 5 млрд монет') },
+  { stat: 'level', target: 25, reward: 500000000, text: t('Достигни 25 уровня') },
+  { stat: 'mythic', target: 10, reward: 1000000000, text: t('Получи 10 мифических грядок') },
 ];
 
 
@@ -1011,7 +1012,7 @@ class PixelFarm {
     this.stats.upgrades += 1;
     this.keepMythic();
     const { px, py } = this.plotPos(plot);
-    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, 'МИФИЧЕСКАЯ ГРЯДКА!', '#c9b8ff', 10);
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('МИФИЧЕСКАЯ ГРЯДКА!'), '#c9b8ff', 10);
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.buzz(50);
@@ -1026,7 +1027,7 @@ class PixelFarm {
     const left = cost !== null && this.plots.some((p) => this.canMakeMythic(p));
     if (left && this.coins >= cost) return;
     this.upgrading = false;
-    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, t('НЕТ МОНЕТ!'), '#ff4d4d', 14);
   }
 
   // Сколько синих грядок можно улучшить до золотых: до 15 уровня 10, с 15 уровня все обычные
@@ -1122,7 +1123,7 @@ class PixelFarm {
     if (cost !== null && hasSlots && this.coins >= cost) return;
     this.placing = false;
     if (cost !== null && hasSlots) {
-      this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+      this.addFloatingText(this.cw / 2, this.ch / 2, t('НЕТ МОНЕТ!'), '#ff4d4d', 14);
     }
   }
 
@@ -1151,7 +1152,7 @@ class PixelFarm {
     this.stats.upgrades += 1;
     this.keepGolden();
     const { px, py } = this.plotPos(plot);
-    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, 'ЗОЛОТАЯ ГРЯДКА!', '#ffd23f', 10);
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('ЗОЛОТАЯ ГРЯДКА!'), '#ffd23f', 10);
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.buzz(40);
@@ -1165,14 +1166,14 @@ class PixelFarm {
     const left = this.plots.some((p) => this.canMakeGolden(p));
     if (left && this.coins >= this.goldenUpgradeCost()) return;
     this.upgrading = false;
-    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, t('НЕТ МОНЕТ!'), '#ff4d4d', 14);
   }
 
   keepUpgrading() {
     const left = this.plots.some((p) => this.canUpgrade(p));
     if (left && this.coins >= this.plotUpgradeCost()) return;
     this.upgrading = false;
-    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕТ МОНЕТ!', '#ff4d4d', 14);
+    if (left) this.addFloatingText(this.cw / 2, this.ch / 2, t('НЕТ МОНЕТ!'), '#ff4d4d', 14);
   }
 
   placePlot(x, y) {
@@ -1188,7 +1189,7 @@ class PixelFarm {
     this.stats.plots += 1;
     this.keepPlacing(type);
     const { px, py } = this.plotPos({ x, y });
-    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, 'НОВАЯ ГРЯДКА!', '#7bed9f');
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('НОВАЯ ГРЯДКА!'), '#7bed9f');
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.buzz(30);
     sound.playUnlock();
@@ -1237,7 +1238,7 @@ class PixelFarm {
       this.startWin();
     }
     const { px, py } = this.plotPos({ x, y });
-    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, 'ПОСТРОЕНО!', '#7bed9f');
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('ПОСТРОЕНО!'), '#7bed9f');
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.buzz(30);
     sound.playUnlock();
@@ -1269,13 +1270,13 @@ class PixelFarm {
         this.xp += xp;
         sound.playUnlock();
         this.buzz(25);
-        this.addFloatingText(cx, cy, `СВИТОК! +${this.fmtNum(xp)} ОПЫТА`, '#9fe6ff', 11);
+        this.addFloatingText(cx, cy, t('СВИТОК! +{0} ОПЫТА', this.fmtNum(xp)), '#9fe6ff', 11);
         this.spawnHarvestParticles(cx, cy);
         this.checkLevelUp(before);
         this.updateUI();
       } else {
         sound.playClick();
-        this.addFloatingText(cx, cy, 'СВИТОК СКОРО', '#ffffff', 10);
+        this.addFloatingText(cx, cy, t('СВИТОК СКОРО'), '#ffffff', 10);
       }
       return;
     }
@@ -1287,13 +1288,13 @@ class PixelFarm {
         this.stats.earned += reward;
         sound.playSell();
         this.buzz(25);
-        this.addFloatingText(cx, cy, `СУНДУК! +💰${this.fmtNum(reward)}`, '#ffde59', 11);
+        this.addFloatingText(cx, cy, t('СУНДУК! +💰{0}', this.fmtNum(reward)), '#ffde59', 11);
         this.spawnHarvestParticles(cx, cy);
         this.flyItem(cx, cy, '💰', 'coinsVal', 6);
         this.updateUI();
       } else {
         sound.playClick();
-        this.addFloatingText(cx, cy, 'СУНДУК СКОРО', '#ffffff', 10);
+        this.addFloatingText(cx, cy, t('СУНДУК СКОРО'), '#ffffff', 10);
       }
       return;
     }
@@ -1305,7 +1306,7 @@ class PixelFarm {
           b.goldenReady = false;
           b.goldenDone = true;
           sound.playUnlock();
-          this.addFloatingText(cx, cy - 24, 'ЗОЛОТОЕ ЯЙЦО!', '#ffd23f', 12);
+          this.addFloatingText(cx, cy - 24, t('ЗОЛОТОЕ ЯЙЦО!'), '#ffd23f', 12);
           this.spawnHarvestParticles(cx, cy);
           this.spawnHarvestParticles(cx, cy);
         }
@@ -1319,7 +1320,7 @@ class PixelFarm {
         this.updateUI();
       } else {
         sound.playClick();
-        this.addFloatingText(cx, cy, 'ЯЙЦА СКОРО', '#ffffff', 10);
+        this.addFloatingText(cx, cy, t('ЯЙЦА СКОРО'), '#ffffff', 10);
       }
       return;
     }
@@ -1332,16 +1333,16 @@ class PixelFarm {
         this.stats.earned += o.reward;
         sound.playSell();
         this.buzz(25);
-        this.addFloatingText(cx, cy, `ЗАКАЗ! +💰${this.fmtNum(o.reward)}`, '#ffde59', 11);
+        this.addFloatingText(cx, cy, t('ЗАКАЗ! +💰{0}', this.fmtNum(o.reward)), '#ffde59', 11);
         this.flyItem(cx, cy, '💰', 'coinsVal', 6);
         this.updateUI();
       } else if (b.orders.length > 0) {
         const f = b.orders[0];
         sound.playClick();
-        this.addFloatingText(cx, cy, `НУЖНО ${f.qty} ${CROPS[f.crop].icon}`, '#ffffff', 11);
+        this.addFloatingText(cx, cy, t('НУЖНО {0} {1}', f.qty, CROPS[f.crop].icon), '#ffffff', 11);
       } else {
         sound.playClick();
-        this.addFloatingText(cx, cy, 'ЗАКАЗОВ НЕТ', '#ffffff', 10);
+        this.addFloatingText(cx, cy, t('ЗАКАЗОВ НЕТ'), '#ffffff', 10);
       }
       return;
     }
@@ -1380,8 +1381,8 @@ class PixelFarm {
     this.xp += xp;
     sound.playUnlock();
     this.buzz(30);
-    this.addFloatingText(this.star.x, this.star.y, `ЗВЕЗДА! +💰${this.fmtNum(coins)}`, '#ffd23f', 11);
-    this.addFloatingText(this.star.x, this.star.y + 22, `+${this.fmtNum(xp)} ОПЫТА`, '#9fe6ff', 10);
+    this.addFloatingText(this.star.x, this.star.y, t('ЗВЕЗДА! +💰{0}', this.fmtNum(coins)), '#ffd23f', 11);
+    this.addFloatingText(this.star.x, this.star.y + 22, t('+{0} ОПЫТА', this.fmtNum(xp)), '#9fe6ff', 10);
     this.spawnHarvestParticles(this.star.x, this.star.y);
     this.spawnHarvestParticles(this.star.x, this.star.y);
     this.flyItem(this.star.x, this.star.y, '💰', 'coinsVal', 6);
@@ -1406,7 +1407,7 @@ class PixelFarm {
     b.lvl = lvl + 1;
     b.fxT = 1.2;
     const { px, py } = this.plotPos(b);
-    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, `${def.name.toUpperCase()}: УР.${b.lvl}!`, '#ffd23f', 10);
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('{0}: УР.{1}!', def.name.toUpperCase(), b.lvl), '#ffd23f', 10);
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.buzz(30);
     sound.playUnlock();
@@ -1423,7 +1424,7 @@ class PixelFarm {
     });
     sound.playHarvest();
     this.buzz(25);
-    this.addFloatingText(this.bee.x, this.bee.y, `РОСТ +${Math.round(beeSec)} с!`, '#ffde59', 11);
+    this.addFloatingText(this.bee.x, this.bee.y, t('РОСТ +{0} с!', Math.round(beeSec)), '#ffde59', 11);
     this.spawnHarvestParticles(this.bee.x, this.bee.y);
     this.bee = null;
   }
@@ -1461,7 +1462,7 @@ class PixelFarm {
             b.t = 0;
             b.boost = S.fountainDuration * this.bpow('academy');
             sound.playTone(660, 'sine', 0.12, 0.08);
-            this.addFloatingText(cx, cy - 20, `РОСТ ×${S.fountainMult}!`, '#9fd3ff', 12);
+            this.addFloatingText(cx, cy - 20, t('РОСТ ×{0}!', S.fountainMult), '#9fd3ff', 12);
             this.spawnHarvestParticles(cx, cy);
           }
         }
@@ -1482,7 +1483,7 @@ class PixelFarm {
             b.t = 0;
             b.boost = S.alchemistDuration * this.bpow('alchemist');
             sound.playTone(520, 'sine', 0.14, 0.08);
-            this.addFloatingText(cx, cy - 20, `ГРЯДКИ ×${S.alchemistMult}!`, '#c9b8ff', 12);
+            this.addFloatingText(cx, cy - 20, t('ГРЯДКИ ×{0}!', S.alchemistMult), '#c9b8ff', 12);
             this.spawnHarvestParticles(cx, cy);
           }
         }
@@ -1500,7 +1501,7 @@ class PixelFarm {
             b.boost = S.wheelDuration * this.bpow('wheel');
             sound.playUnlock();
             this.buzz(30);
-            this.addFloatingText(cx, cy - 20, `УРОЖАЙ ×${S.wheelMult}!`, '#ffd23f', 12);
+            this.addFloatingText(cx, cy - 20, t('УРОЖАЙ ×{0}!', S.wheelMult), '#ffd23f', 12);
             this.startFireworks(2.6, 0.3);
           }
         }
@@ -1614,7 +1615,7 @@ class PixelFarm {
     this.stats.upgrades += 1;
     this.keepUpgrading();
     const { px, py } = this.plotPos(plot);
-    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, 'ГРЯДКА УЛУЧШЕНА!', '#9fd3ff', 10);
+    this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('ГРЯДКА УЛУЧШЕНА!'), '#9fd3ff', 10);
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
     this.buzz(30);
     sound.playUnlock();
@@ -1631,12 +1632,12 @@ class PixelFarm {
   effectText(id) {
     const lvl = this.upgrades[id];
     if (id === 'autoHarvest') {
-      return lvl > 0 ? `Сбор через ${UPGRADES.autoHarvest.delays[lvl]} с` : 'Не куплено';
+      return lvl > 0 ? t('Сбор через {0} с', UPGRADES.autoHarvest.delays[lvl]) : t('Не куплено');
     }
     const pct = Math.round(UPGRADES[id].effectPerLevel * lvl * 100);
-    if (id === 'speed') return lvl > 0 ? `Рост быстрее на ${pct}%` : 'Не куплено';
-    if (id === 'wisdom') return lvl > 0 ? `Опыта больше на ${pct}%` : 'Не куплено';
-    return lvl > 0 ? `Цена выше на ${pct}%` : 'Не куплено';
+    if (id === 'speed') return lvl > 0 ? t('Рост быстрее на {0}%', pct) : t('Не куплено');
+    if (id === 'wisdom') return lvl > 0 ? t('Опыта больше на {0}%', pct) : t('Не куплено');
+    return lvl > 0 ? t('Цена выше на {0}%', pct) : t('Не куплено');
   }
 
   async init() {
@@ -1931,7 +1932,7 @@ class PixelFarm {
       const sel = CROPS[this.selectedCrop];
       if (sel && this.canPlant(plot, sel) && plot.lastCrop !== sel.id) {
         plot.lastCrop = sel.id;
-        if (plot.state !== 'empty') this.addFloatingText(cx, cy - 34, `ДАЛЬШЕ: ${sel.icon}`, '#ffffff', 9);
+        if (plot.state !== 'empty') this.addFloatingText(cx, cy - 34, t('ДАЛЬШЕ: {0}', sel.icon), '#ffffff', 9);
       }
     }
 
@@ -1942,8 +1943,8 @@ class PixelFarm {
         const need = crop.tier || 0;
         const tier = this.plotTier(plot);
         let msg;
-        if (need > tier) msg = need === 3 ? '🌌 ТОЛЬКО МИФИЧЕСКИЕ' : need === 2 ? '⭐ ТОЛЬКО ЗОЛОТЫЕ' : 'НУЖНА УЛУЧШЕННАЯ';
-        else msg = tier === 3 ? '🌌 ТУТ ТОЛЬКО МИФИЧЕСКИЕ' : tier === 2 ? '⭐ ТУТ ТОЛЬКО ЗОЛОТЫЕ' : 'ТУТ ТОЛЬКО ОСОБЫЕ';
+        if (need > tier) msg = need === 3 ? t('🌌 ТОЛЬКО МИФИЧЕСКИЕ') : need === 2 ? t('⭐ ТОЛЬКО ЗОЛОТЫЕ') : t('НУЖНА УЛУЧШЕННАЯ');
+        else msg = tier === 3 ? t('🌌 ТУТ ТОЛЬКО МИФИЧЕСКИЕ') : tier === 2 ? t('⭐ ТУТ ТОЛЬКО ЗОЛОТЫЕ') : t('ТУТ ТОЛЬКО ОСОБЫЕ');
         // первый раз вместо надписи ведём игрока в магазин к нужному улучшению (один раз на каждый случай)
         if (need > tier && this.guideToShop && this.guideToShop(need, crop)) return;
         sound.playClick();
@@ -1952,11 +1953,11 @@ class PixelFarm {
       }
       if (this.coins < crop.seedCost) {
         sound.playClick();
-        this.addFloatingText(cx, cy, 'НЕТ МОНЕТ!', '#ff4d4d');
+        this.addFloatingText(cx, cy, t('НЕТ МОНЕТ!'), '#ff4d4d');
         return;
       }
       this.plantCrop(plot, crop, cx, cy, false);
-      if (this.stats.planted <= 3) this.addFloatingText(cx, cy - 30, 'ТАПАЙ ПО РОСТКУ!', '#ffffff', 9);
+      if (this.stats.planted <= 3) this.addFloatingText(cx, cy - 30, t('ТАПАЙ ПО РОСТКУ!'), '#ffffff', 9);
       if (!this.tutorialDone) {
         this.tutorialDone = true;
         this.updateUI();
@@ -1987,7 +1988,7 @@ class PixelFarm {
       const crop = CROPS[plot.crop];
       const left = Math.ceil(Math.max(0, this.growTimeOf(crop, plot) - (Date.now() - plot.plantedAt) / 1000));
       sound.playClick();
-      this.addFloatingText(cx, cy, `ЕЩЁ ${left} с`, '#ffffff');
+      this.addFloatingText(cx, cy, t('ЕЩЁ {0} с', left), '#ffffff');
     }
   }
 
@@ -2035,7 +2036,7 @@ class PixelFarm {
     if (golden) {
       sound.playUnlock();
       this.buzz(40);
-      this.addFloatingText(cx, cy - 22, 'ЗОЛОТОЙ УРОЖАЙ ×5!', '#ffd23f', 12);
+      this.addFloatingText(cx, cy - 22, t('ЗОЛОТОЙ УРОЖАЙ ×5!'), '#ffd23f', 12);
       this.spawnHarvestParticles(cx, cy);
       this.spawnHarvestParticles(cx, cy);
     }
@@ -2050,16 +2051,16 @@ class PixelFarm {
     if (this.level <= levelBefore) return;
     this.buzz(40);
     sound.playUnlock();
-    this.addFloatingText(this.cw / 2, this.ch / 2, `УРОВЕНЬ ${this.level}!`, '#ffde59', 20);
+    this.addFloatingText(this.cw / 2, this.ch / 2, t('УРОВЕНЬ {0}!', this.level), '#ffde59', 20);
     const opened = [...Object.values(CROPS), ...Object.values(BUILDINGS)].filter((c) => c.levelReq === this.level);
     opened.forEach((c, i) => {
-      this.addFloatingText(this.cw / 2, this.ch / 2 + 30 + i * 22, `ОТКРЫТО: ${c.icon} ${c.name}`, '#ffffff', 12);
+      this.addFloatingText(this.cw / 2, this.ch / 2 + 30 + i * 22, t('ОТКРЫТО: {0} {1}', c.icon, c.name), '#ffffff', 12);
     });
     if (LEVEL_CHESTS.includes(this.level)) {
       const bonus = Math.max(5 * this.priceOf(CROPS.wheat), Math.round(this.incomePerSec() * 90));
       this.coins += bonus;
       this.stats.earned += bonus;
-      this.addFloatingText(this.cw / 2, this.ch / 2 + 30 + opened.length * 22, `СУНДУК УРОВНЯ +💰${this.fmtNum(bonus)}`, '#ffd23f', 12);
+      this.addFloatingText(this.cw / 2, this.ch / 2 + 30 + opened.length * 22, t('СУНДУК УРОВНЯ +💰{0}', this.fmtNum(bonus)), '#ffd23f', 12);
       this.flyItem(this.cw / 2, this.ch / 2, '💰', 'coinsVal', 6);
     }
     this.saveGame();
@@ -2089,7 +2090,7 @@ class PixelFarm {
     const total = this.sellTotal();
     if (total <= 0) {
       sound.playClick();
-      this.addFloatingText(this.cw / 2, this.ch / 2, 'НЕЧЕГО ПРОДАВАТЬ!', '#ff4d4d');
+      this.addFloatingText(this.cw / 2, this.ch / 2, t('НЕЧЕГО ПРОДАВАТЬ!'), '#ff4d4d');
       return;
     }
     this.coins += total;
@@ -2109,7 +2110,7 @@ class PixelFarm {
     const crop = CROPS[id];
     if (this.level < crop.levelReq) {
       sound.playClick();
-      this.addFloatingText(this.cw / 2, this.ch / 2, `НУЖЕН УРОВЕНЬ ${crop.levelReq}`, '#ff4d4d');
+      this.addFloatingText(this.cw / 2, this.ch / 2, t('НУЖЕН УРОВЕНЬ {0}', crop.levelReq), '#ff4d4d');
       return;
     }
     this.selectedCrop = id;
@@ -2149,7 +2150,7 @@ class PixelFarm {
     sound.playUnlock();
     this._shopKey = '';
     this.resize();
-    this.addFloatingText(this.cw / 2, this.ch / 2, 'ДЕКОР ПОСТАВЛЕН!', '#7bed9f', 14);
+    this.addFloatingText(this.cw / 2, this.ch / 2, t('ДЕКОР ПОСТАВЛЕН!'), '#7bed9f', 14);
     this.updateUI();
     this.saveGame();
   }
@@ -2302,7 +2303,7 @@ class PixelFarm {
     const soundBtn = document.getElementById('soundBtn');
     try { sound.muted = localStorage.getItem('pixel_farm_muted') === '1'; } catch (e) {}
     const showSound = () => {
-      soundBtn.textContent = sound.muted ? '🔇 ЗВУК: ВЫКЛ' : '🔊 ЗВУК: ВКЛ';
+      soundBtn.textContent = sound.muted ? t('🔇 ЗВУК: ВЫКЛ') : t('🔊 ЗВУК: ВКЛ');
     };
     showSound();
     document.getElementById('settingsBtn').addEventListener('click', () => {
@@ -2320,6 +2321,15 @@ class PixelFarm {
       showSound();
       sound.playClick();
       try { localStorage.setItem('pixel_farm_muted', sound.muted ? '1' : '0'); } catch (e) {}
+    });
+    // Язык: переключаем RU/EN, сохраняем прогресс и перезагружаем игру (весь текст строится заново)
+    const langBtn = document.getElementById('langBtn');
+    langBtn.textContent = lang === 'ru' ? t('🌐 ЯЗЫК: РУССКИЙ') : t('🌐 ЯЗЫК: ENGLISH');
+    langBtn.addEventListener('click', async () => {
+      sound.playClick();
+      saveLang(lang === 'ru' ? 'en' : 'ru');
+      try { await Promise.race([this.saveGame(), new Promise((res) => setTimeout(res, 1500))]); } catch (e) {}
+      window.location.reload();
     });
     document.getElementById('resetBtn').addEventListener('click', () => {
       sound.playClick();
@@ -2398,14 +2408,14 @@ class PixelFarm {
     const canReg = !regMax && this.coins >= regCost;
     const canGold = !goldMax && this.coins >= goldCost;
     const plotsHtml =
-      '<div class="shop-title">ГРЯДКИ</div>' +
-      card(ico('plot'), 'Новая грядка', 'Ставишь сам, рядом с уже имеющимися',
-        `Обычных: ${this.regularCount()} из ${START_PLOTS.length + PLOT_COSTS.length}`,
-        'plot', canReg, regMax, regMax ? (regCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(regCost)) +
-      '<div class="shop-title">ЗОЛОТЫЕ ГРЯДКИ</div>' +
-      card(ico('golden'), 'Золотая грядка', `Золотые плоды, сама сажает и собирает, +${bonusPct}% роста соседям`,
-        `Куплено золотых: ${this.boughtGoldenCount()} из ${GOLDEN_BOUGHT_MAX}`,
-        'golden', canGold, goldMax, goldMax ? (goldCost === null ? 'МАКС' : 'НЕТ МЕСТА') : '💰' + this.fmtNum(goldCost));
+      `<div class="shop-title">${t('ГРЯДКИ')}</div>` +
+      card(ico('plot'), t('Новая грядка'), t('Ставишь сам, рядом с уже имеющимися'),
+        t('Обычных: {0} из {1}', this.regularCount(), START_PLOTS.length + PLOT_COSTS.length),
+        'plot', canReg, regMax, regMax ? (regCost === null ? t('МАКС') : t('НЕТ МЕСТА')) : '💰' + this.fmtNum(regCost)) +
+      `<div class="shop-title">${t('ЗОЛОТЫЕ ГРЯДКИ')}</div>` +
+      card(ico('golden'), t('Золотая грядка'), t('Золотые плоды, сама сажает и собирает, +{0}% роста соседям', bonusPct),
+        t('Куплено золотых: {0} из {1}', this.boughtGoldenCount(), GOLDEN_BOUGHT_MAX),
+        'golden', canGold, goldMax, goldMax ? (goldCost === null ? t('МАКС') : t('НЕТ МЕСТА')) : '💰' + this.fmtNum(goldCost));
 
     // Вкладка «Здания»
     let canBld = false;
@@ -2417,19 +2427,19 @@ class PixelFarm {
         const upCost = maxed ? 0 : Math.round(def.cost * BUILDING_LEVEL_COSTS[lvl - 1]);
         const canUp = !maxed && this.coins >= upCost;
         if (canUp) canBld = true;
-        const power = String(+this.bpow(def.id).toFixed(2)).replace('.', ',');
+        const power = decimal(+this.bpow(def.id).toFixed(2));
         const iconKey = lvl > 1 ? `b:${def.id}:${lvl}` : 'b:' + def.id;
         if (!this.shopIcons[iconKey]) this.shopIcons[iconKey] = this.buildingIcon(def.id, lvl);
         const stars = Array.from({ length: BUILDING_LEVEL_MAX }, (_, i) => `<span class="star${i < lvl ? ' on' : ''}">★</span>`).join('');
-        return card(ico(iconKey), def.name, def.desc, `${stars} Уровень ${lvl} из ${BUILDING_LEVEL_MAX}, сила ×${power}`, 'bl:' + def.id, canUp, maxed, maxed ? 'МАКС' : '⬆💰' + this.fmtNum(upCost), 'built tier' + lvl);
+        return card(ico(iconKey), def.name, def.desc, t('{0} Уровень {1} из {2}, сила ×{3}', stars, lvl, BUILDING_LEVEL_MAX, power), 'bl:' + def.id, canUp, maxed, maxed ? t('МАКС') : '⬆💰' + this.fmtNum(upCost), 'built tier' + lvl);
       }
       const built = false;
       const locked = this.level < def.levelReq;
       const off = built || locked || noBldSlots;
       const can = !off && this.coins >= def.cost;
       if (can) canBld = true;
-      const label = built ? 'ЕСТЬ' : locked ? `УР.${def.levelReq}` : noBldSlots ? 'НЕТ МЕСТА' : '💰' + this.fmtNum(def.cost);
-      return card(ico('b:' + def.id), def.name, def.desc, built ? 'Построено' : `Открывается с ${def.levelReq} уровня`, 'b:' + def.id, can, off, label, built ? 'built' : locked ? 'locked' : '');
+      const label = built ? t('ЕСТЬ') : locked ? t('УР.{0}', def.levelReq) : noBldSlots ? t('НЕТ МЕСТА') : '💰' + this.fmtNum(def.cost);
+      return card(ico('b:' + def.id), def.name, def.desc, built ? t('Построено') : t('Открывается с {0} уровня', def.levelReq), 'b:' + def.id, can, off, label, built ? 'built' : locked ? 'locked' : '');
     }).join('');
 
     // Вкладка «Улучшения»
@@ -2444,20 +2454,20 @@ class PixelFarm {
     const mythFull = this.mythicCount() >= MYTHIC_MAX;
     const mythWait = !mythLocked && !mythFull && mythCost === null; // десяток куплен, следующий откроется с уровнем
     const canMyth = !mythLocked && !mythFull && !mythWait && mythLeft > 0 && this.coins >= (mythCost || Infinity);
-    const mythLabel = mythFull ? 'МАКС' : mythLocked ? `УР.${MYTHIC_LEVEL}` : mythWait ? `УР.${this.nextMythicLevel()}` : mythLeft === 0 ? 'НЕТ ⭐' : '💰' + this.fmtNum(mythCost);
+    const mythLabel = mythFull ? t('МАКС') : mythLocked ? t('УР.{0}', MYTHIC_LEVEL) : mythWait ? t('УР.{0}', this.nextMythicLevel()) : mythLeft === 0 ? t('НЕТ ⭐') : '💰' + this.fmtNum(mythCost);
     let canUps = canPlotUp || canGoldUp || canMyth;
     const upsHtml =
-      '<div class="shop-title">ГРЯДКИ</div>' +
-      card(ico('plotup'), 'Улучшить грядку', 'Можно сажать тыкву и виноград',
-        `Улучшено: ${upgradedCount} из ${this.plots.length - this.boughtGoldenCount()}`,
-        'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? 'МАКС' : '💰' + this.fmtNum(upCost)) +
-      card(ico('goldup'), 'Улучшить до золотой', 'Синяя грядка становится золотой: сама сажает и собирает, золотые плоды',
-        `Улучшено до золотых: ${this.convertedGoldenCount()} из ${this.goldenConvMax()}`,
-        'goldup', canGoldUp, blueLeft === 0, goldFull ? 'МАКС' : blueLeft === 0 ? 'НЕТ 🔷' : '💰' + this.fmtNum(goldUpCost)) +
-      card(ico('mythup'), 'Улучшить до мифической', `Золотая грядка становится мифической: самые дорогие плоды, +${Math.round(MYTHIC_NEIGHBOR_BONUS * 100)}% роста соседям`,
-        `Мифических: ${this.mythicCount()} из ${this.mythicCap() || MYTHIC_CAPS[0][1]} (всего до ${MYTHIC_MAX})`,
+      `<div class="shop-title">${t('ГРЯДКИ')}</div>` +
+      card(ico('plotup'), t('Улучшить грядку'), t('Можно сажать тыкву и виноград'),
+        t('Улучшено: {0} из {1}', upgradedCount, this.plots.length - this.boughtGoldenCount()),
+        'plotup', canPlotUp, upLeft === 0, upLeft === 0 ? t('МАКС') : '💰' + this.fmtNum(upCost)) +
+      card(ico('goldup'), t('Улучшить до золотой'), t('Синяя грядка становится золотой: сама сажает и собирает, золотые плоды'),
+        t('Улучшено до золотых: {0} из {1}', this.convertedGoldenCount(), this.goldenConvMax()),
+        'goldup', canGoldUp, blueLeft === 0, goldFull ? t('МАКС') : blueLeft === 0 ? t('НЕТ 🔷') : '💰' + this.fmtNum(goldUpCost)) +
+      card(ico('mythup'), t('Улучшить до мифической'), t('Золотая грядка становится мифической: самые дорогие плоды, +{0}% роста соседям', Math.round(MYTHIC_NEIGHBOR_BONUS * 100)),
+        t('Мифических: {0} из {1} (всего до {2})', this.mythicCount(), this.mythicCap() || MYTHIC_CAPS[0][1], MYTHIC_MAX),
         'mythup', canMyth, mythLocked || mythFull || mythWait || mythLeft === 0, mythLabel, mythLocked || mythWait ? 'locked' : '') +
-      '<div class="shop-title">ХОЗЯЙСТВО</div>' +
+      `<div class="shop-title">${t('ХОЗЯЙСТВО')}</div>` +
       Object.values(UPGRADES).map((u) => {
         const lvl = this.upgrades[u.id];
         const max = lvl >= u.maxLevel;
@@ -2465,8 +2475,8 @@ class PixelFarm {
         const lockedUp = !!u.levelReq && this.level < u.levelReq;
         const can = !max && !lockedUp && this.coins >= cost;
         if (can) canUps = true;
-        return card(ico(u.id), u.name, u.description, `Уровень ${lvl} из ${u.maxLevel}<br>${this.effectText(u.id)}`,
-          u.id, can, max || lockedUp, max ? 'МАКС' : lockedUp ? `УР.${u.levelReq}` : '💰' + this.fmtNum(cost), lockedUp ? 'locked' : '');
+        return card(ico(u.id), u.name, u.description, t('Уровень {0} из {1}<br>{2}', lvl, u.maxLevel, this.effectText(u.id)),
+          u.id, can, max || lockedUp, max ? t('МАКС') : lockedUp ? t('УР.{0}', u.levelReq) : '💰' + this.fmtNum(cost), lockedUp ? 'locked' : '');
       }).join('');
 
     // Вкладка «Декор»: только красота, открывается по уровням
@@ -2477,13 +2487,13 @@ class PixelFarm {
       const locked = this.level < d.levelReq;
       const can = !owned && !locked && this.coins >= d.cost;
       if (can) canDec = true;
-      const label = owned ? 'ЕСТЬ' : locked ? `УР.${d.levelReq}` : '💰' + this.fmtNum(d.cost);
-      return card(ico('d:' + d.id), d.name, d.desc, owned ? 'Стоит на ферме' : locked ? `Открывается с ${d.levelReq} уровня` : 'Просто красота', 'dc:' + d.id, can, owned || locked, label, owned ? 'built' : locked ? 'locked' : '');
+      const label = owned ? t('ЕСТЬ') : locked ? t('УР.{0}', d.levelReq) : '💰' + this.fmtNum(d.cost);
+      return card(ico('d:' + d.id), d.name, d.desc, owned ? t('Стоит на ферме') : locked ? t('Открывается с {0} уровня', d.levelReq) : t('Просто красота'), 'dc:' + d.id, can, owned || locked, label, owned ? 'built' : locked ? 'locked' : '');
     }).join('');
 
     // Вкладки с красной меткой, если на ней можно что-то купить
     const marks = { plots: canReg || canGold, buildings: canBld, upgrades: canUps, decor: canDec };
-    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' Грядки'], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' Здания'], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' Улучшения'], ['decor', this.shopIcon('d:flowers', 'tab-ico') + ' Декор']];
+    const tabs = [['plots', this.shopIcon('plot', 'tab-ico') + ' ' + t('Грядки')], ['buildings', this.shopIcon('b:coop', 'tab-ico') + ' ' + t('Здания')], ['upgrades', this.shopIcon('speed', 'tab-ico') + ' ' + t('Улучшения')], ['decor', this.shopIcon('d:flowers', 'tab-ico') + ' ' + t('Декор')]];
     const tabsHtml = '<div class="shop-tabs">' + tabs.map(([id, label]) =>
       `<button class="shop-tab ${tab === id ? 'active' : ''} ${marks[id] ? 'alert' : ''}" data-tab="${id}">${label}</button>`).join('') + '</div>';
 
@@ -2500,7 +2510,7 @@ class PixelFarm {
     document.getElementById('coinsVal').textContent = this.fmtMoney(this.coins);
     document.getElementById('cropCountVal').textContent = this.fmtMoney(totalCrops);
     document.getElementById('levelVal').textContent = lvl;
-    document.getElementById('sellBtn').textContent = sellValue > 0 ? `💰 ПРОДАТЬ +${this.fmtMoney(sellValue)}` : '💰 ПРОДАТЬ';
+    document.getElementById('sellBtn').textContent = sellValue > 0 ? t('💰 ПРОДАТЬ +{0}', this.fmtMoney(sellValue)) : t('💰 ПРОДАТЬ');
 
     // Полоска опыта
     let pct = 100;
@@ -2534,7 +2544,7 @@ class PixelFarm {
       btn.classList.toggle('mythic', c.tier === 3);
       btn.classList.toggle('selected', !locked && this.selectedCrop === c.id);
       btn.classList.toggle('poor', !locked && this.coins < c.seedCost);
-      btn.querySelector('.seed-info').textContent = locked ? `УР.${c.levelReq}` : `💰${this.fmt(c.seedCost)}`;
+      btn.querySelector('.seed-info').textContent = locked ? t('УР.{0}', c.levelReq) : `💰${this.fmt(c.seedCost)}`;
     });
 
     // Кнопка магазина мигает, когда есть что купить
@@ -2555,17 +2565,18 @@ class PixelFarm {
     document.getElementById('placeBanner').style.display = this.placing || this.upgrading ? '' : 'none';
     if (typeof this.placing === 'string' && this.placing.startsWith('building:')) {
       const d = BUILDINGS[this.placing.slice(9)];
-      document.getElementById('placeText').textContent = `Выбери место: ${d.icon} ${d.name} (💰${this.fmtNum(d.cost)})`;
+      document.getElementById('placeText').textContent = t('Выбери место: {0} {1} (💰{2})', d.icon, d.name, this.fmtNum(d.cost));
     } else if (this.placing) {
       const c = this.nextPlotCost(this.placing);
-      const what = this.placing === 'golden' ? '⭐ золотой грядки' : 'грядки';
-      document.getElementById('placeText').textContent = `Выбери место для ${what} (💰${this.fmtNum(c)})`;
+      document.getElementById('placeText').textContent = this.placing === 'golden'
+        ? t('Выбери место для ⭐ золотой грядки (💰{0})', this.fmtNum(c))
+        : t('Выбери место для грядки (💰{0})', this.fmtNum(c));
     } else if (this.upgrading === 'mythic') {
-      document.getElementById('placeText').textContent = `Выбери золотую грядку для мифической (💰${this.fmtNum(this.mythicCost() || 0)})`;
+      document.getElementById('placeText').textContent = t('Выбери золотую грядку для мифической (💰{0})', this.fmtNum(this.mythicCost() || 0));
     } else if (this.upgrading === 'gold') {
-      document.getElementById('placeText').textContent = `Выбери синюю грядку для золота (💰${this.fmtNum(this.goldenUpgradeCost())})`;
+      document.getElementById('placeText').textContent = t('Выбери синюю грядку для золота (💰{0})', this.fmtNum(this.goldenUpgradeCost()));
     } else if (this.upgrading) {
-      document.getElementById('placeText').textContent = `Выбери грядку для улучшения (💰${this.fmtNum(this.plotUpgradeCost())})`;
+      document.getElementById('placeText').textContent = t('Выбери грядку для улучшения (💰{0})', this.fmtNum(this.plotUpgradeCost()));
     }
     this.renderShop();
   }
@@ -2580,8 +2591,8 @@ class PixelFarm {
   }
 
   saveGame() {
-    if (this.resetting) return;
-    sdk.saveData({
+    if (this.resetting) return Promise.resolve();
+    return sdk.saveData({
       v: SAVE_VERSION,
       coins: this.coins,
       xp: this.xp,
@@ -2769,7 +2780,7 @@ class PixelFarm {
     // Дальше бесконечно: «Заработай N монет», N каждый раз вдвое больше, награда 6% от N
     const n = i - QUESTS.length + 1;
     const target = 20000000000 * Math.pow(2, n);
-    return { stat: 'earned', target, reward: Math.round(target * 0.06), text: `Заработай ${this.fmtNum(target)} монет` };
+    return { stat: 'earned', target, reward: Math.round(target * 0.06), text: t('Заработай {0} монет', this.fmtNum(target)) };
   }
 
   checkQuests() {
@@ -2783,7 +2794,7 @@ class PixelFarm {
       this.buzz(40);
       const cx = this.cw / 2;
       const cy = this.ch / 2;
-      this.addFloatingText(cx, cy - 60, 'ЗАДАНИЕ ВЫПОЛНЕНО!', '#ffde59', 14);
+      this.addFloatingText(cx, cy - 60, t('ЗАДАНИЕ ВЫПОЛНЕНО!'), '#ffde59', 14);
       this.addFloatingText(cx, cy - 36, `+💰${this.fmtNum(q.reward)}`, '#7bed9f', 14);
       this.flyItem(cx, cy - 40, '💰', 'coinsVal', 8);
     }
@@ -2827,22 +2838,17 @@ class PixelFarm {
 
   // ---------- Бонус «x2 Доход + Автосбор» за рекламу с наградой ----------
   // Бонус включается только в onRewarded и длится AD_BONUS_SECONDS; в сохранение не пишется.
-  adLang() {
-    return String(sdk.lang || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en';
-  }
-
   adBonusActive() {
     return !!this.adBonusUntil && Date.now() < this.adBonusUntil;
   }
 
   adText() {
-    const ru = this.adLang() === 'ru';
     if (this.adBonusActive()) {
       const left = Math.ceil((this.adBonusUntil - Date.now()) / 1000);
-      return ru ? `x2 ДОХОД ${left}с` : `x2 INCOME ${left}s`;
+      return t('x2 ДОХОД {0}с', left);
     }
-    if (this.adBusy) return ru ? '🎬 ЖДИТЕ…' : '🎬 WAIT…';
-    return ru ? '🎬 x2 ДОХОД' : '🎬 x2 INCOME';
+    if (this.adBusy) return t('🎬 ЖДИТЕ…');
+    return t('🎬 x2 ДОХОД');
   }
 
   // Обновляет подпись и блокировку кнопки (только если что-то изменилось)
@@ -2860,7 +2866,7 @@ class PixelFarm {
   adTick() {
     if (this.adBonusUntil && !this.adBonusActive()) {
       this.adBonusUntil = 0;
-      this.addFloatingText(this.cw / 2, this.ch / 2, this.adLang() === 'ru' ? 'БОНУС ЗАКОНЧИЛСЯ' : 'BONUS OVER', '#ffffff', 14);
+      this.addFloatingText(this.cw / 2, this.ch / 2, t('БОНУС ЗАКОНЧИЛСЯ'), '#ffffff', 14);
     }
     this.adRefresh();
   }
@@ -2878,7 +2884,7 @@ class PixelFarm {
       onRewarded: () => {
         this.adBonusUntil = Date.now() + AD_BONUS_SECONDS * 1000;
         sound.playUnlock();
-        this.addFloatingText(this.cw / 2, this.ch / 2, this.adLang() === 'ru' ? 'x2 ДОХОД + САМ СОБИРАЕТ!' : 'x2 INCOME + AUTO-HARVEST!', '#ffd23f', 16);
+        this.addFloatingText(this.cw / 2, this.ch / 2, t('x2 ДОХОД + САМ СОБИРАЕТ!'), '#ffd23f', 16);
         this.adRefresh();
       },
       onClose: () => {
@@ -2888,7 +2894,7 @@ class PixelFarm {
       onError: () => {
         if (!document.hidden) sound.setPaused(false);
         done();
-        this.addFloatingText(this.cw / 2, this.ch / 2, this.adLang() === 'ru' ? 'РЕКЛАМА НЕДОСТУПНА' : 'AD UNAVAILABLE', '#ff8a8a', 12);
+        this.addFloatingText(this.cw / 2, this.ch / 2, t('РЕКЛАМА НЕДОСТУПНА'), '#ff8a8a', 12);
       },
     });
     // заглушка без SDK сразу выдала награду и onClose не вызовет
@@ -2916,9 +2922,9 @@ class PixelFarm {
     if (gains.length > 0 && this.awaySeconds >= 30) {
       const lines = gains.map(([id, n]) => `${this.iconHtml ? this.iconHtml(id) : CROPS[id].icon} × ${n}`).join('&nbsp;&nbsp;');
       this.popupQueue.push({
-        title: 'С ВОЗВРАЩЕНИЕМ!',
-        body: `Пока тебя не было, созрело:<div class="popup-big">${lines}</div>`,
-        btn: 'ЗАБРАТЬ',
+        title: t('С ВОЗВРАЩЕНИЕМ!'),
+        body: `${t('Пока тебя не было, созрело:')}<div class="popup-big">${lines}</div>`,
+        btn: t('ЗАБРАТЬ'),
         cb: () => this.collectAllRipe(),
       });
     }
@@ -2930,9 +2936,9 @@ class PixelFarm {
         const newStreak = this.lastDaily === this.dateKey(-1) ? this.streak + 1 : 1;
         const reward = Math.round(20 * Math.min(newStreak, 7) * (1 + 0.5 * (this.level - 1)));
         this.popupQueue.push({
-          title: 'ПОДАРОК ДНЯ',
-          body: `Серия: ${newStreak} дн.<div class="popup-big">+💰${this.fmtNum(reward)}</div>Заходи каждый день: награда растёт!`,
-          btn: 'ЗАБРАТЬ',
+          title: t('ПОДАРОК ДНЯ'),
+          body: `${t('Серия: {0} дн.', newStreak)}<div class="popup-big">+💰${this.fmtNum(reward)}</div>${t('Заходи каждый день: награда растёт!')}`,
+          btn: t('ЗАБРАТЬ'),
           cb: () => {
             this.lastDaily = today;
             this.streak = newStreak;
@@ -4388,26 +4394,26 @@ class PixelFarm {
     } else if (b.id === 'mill') {
       pill(`XP +${Math.round(SET.millXp * this.bpow('mill') * 100)}%`, '#8c6239');
     } else if (b.id === 'castle') {
-      if (b.chest) pill('🎁 ТАП', '#2ed573');
+      if (b.chest) pill(t('🎁 ТАП'), '#2ed573');
       else bar(b.t / SET.castleInterval, '#ffd23f');
     } else if (b.id === 'academy') {
-      if (b.boost > 0) pill(`×${SET.fountainMult} ${Math.ceil(b.boost)}с`, '#2d98da');
+      if (b.boost > 0) pill(t('×{0} {1}с', SET.fountainMult, Math.ceil(b.boost)), '#2d98da');
       else bar(b.t / SET.fountainInterval, '#74b9ff');
     } else if (b.id === 'wheel') {
-      if (b.boost > 0) pill(`×${SET.wheelMult} ${Math.ceil(b.boost)}с`, '#d4a017');
+      if (b.boost > 0) pill(t('×{0} {1}с', SET.wheelMult, Math.ceil(b.boost)), '#d4a017');
       else bar(b.t / SET.wheelInterval, '#ff9ff3');
     } else if (b.id === 'scarecrow') {
       pill(`×5 ${Math.round(SET.goldenChance * this.bpow('scarecrow') * 100)}%`, '#8c6239');
     } else if (b.id === 'fountain') {
-      if (b.scroll) pill('📜 ТАП', '#2ed573');
+      if (b.scroll) pill(t('📜 ТАП'), '#2ed573');
       else bar(b.t / SET.academyInterval, '#74b9ff');
     } else if (b.id === 'observatory') {
-      if (this.star) pill('⭐ ЛОВИ!', '#d4a017');
+      if (this.star) pill(t('⭐ ЛОВИ!'), '#d4a017');
       else bar(b.t / SET.observatoryInterval, '#b79bff');
     } else if (b.id === 'exchange') {
       pill(`💰 +${Math.round(SET.exchangeBonus * this.bpow('exchange') * 100)}%`, '#8c6239');
     } else if (b.id === 'alchemist') {
-      if (b.boost > 0) pill(`×${SET.alchemistMult} ${Math.ceil(b.boost)}с`, '#8a63e8');
+      if (b.boost > 0) pill(t('×{0} {1}с', SET.alchemistMult, Math.ceil(b.boost)), '#8a63e8');
       else bar(b.t / SET.alchemistInterval, '#c9b8ff');
     }
   }
@@ -5466,7 +5472,7 @@ function installSecrets(PF) {
       const g = this._dg;
       if (g) {
         const pp = perchPoint(g, 1);
-        this.addFloatingText(pp.x, pp.y - 60 * g.pd, `ДРАКОН: УР.${d.lvl}!`, '#ffd23f', 11);
+        this.addFloatingText(pp.x, pp.y - 60 * g.pd, t('ДРАКОН: УР.{0}!', d.lvl), '#ffd23f', 11);
         for (let i = 0; i < 3; i++) this.spawnHarvestParticles(pp.x + (i - 1) * 24, pp.y - 40 * g.pd);
       }
       this.updateUI();
@@ -5501,20 +5507,20 @@ function installSecrets(PF) {
         const open = this.secretUnlocked(n);
         const can = open && !anyShow(this) && this.coins >= def.cost;
         return this.secretCard(icon('sx:q' + n, () => iconMystery(kind)), def.hiddenName + ' ???', def.hiddenDesc,
-          open ? 'Тайна ждёт тебя' : n === 1 ? 'Откроется после последнего здания' : 'Откроется после предыдущей тайны',
+          open ? t('Тайна ждёт тебя') : n === 1 ? t('Откроется после последнего здания') : t('Откроется после предыдущей тайны'),
           id, can, !can, '💰' + this.fmtNum(def.cost), 'secret-card' + (open ? '' : ' locked'));
       };
-      const built = (key, mk, def, info) => this.secretCard(icon(key, mk), def.name, def.desc, info, 'sx:none', false, true, 'ЕСТЬ', 'secret-card built tier3');
+      const built = (key, mk, def, info) => this.secretCard(icon(key, mk), def.name, def.desc, info, 'sx:none', false, true, t('ЕСТЬ'), 'secret-card built tier3');
 
-      const power = String(+this.bpow('dragon').toFixed(2)).replace('.', ',');
+      const power = decimal(+this.bpow('dragon').toFixed(2));
       const html =
         (mystery(1, 'mountain', S, 'sx:buy', !!this.dragon) ||
-          built('sx:d' + this.dragon.lvl, () => iconRevealed(this.dragon.lvl), S, `Награда ×${power}`)) +
+          built('sx:d' + this.dragon.lvl, () => iconRevealed(this.dragon.lvl), S, t('Награда ×{0}', power))) +
         (mystery(2, 'tower', ST, 'sx:buy2', !!this.sTower) ||
-          built('sx:tower', iconTower, ST, `Раз в ${ST.interval} с`)) +
+          built('sx:tower', iconTower, ST, t('Раз в {0} с', ST.interval))) +
         (mystery(3, 'ring', SG, 'sx:buy3', !!this.sGate) ||
-          built('sx:gate', iconGate, SG, `${SG.stars} звёзд за выход кита`));
-      list.insertAdjacentHTML('beforeend', '<div class="shop-title">СЕКРЕТЫ</div>' + html);
+          built('sx:gate', iconGate, SG, t('{0} звёзд за выход кита', SG.stars)));
+      list.insertAdjacentHTML('beforeend', `<div class="shop-title">${t('СЕКРЕТЫ')}</div>` + html);
     };
 
     P.secretCard = function (icon, name, desc, info, id, can, off, label, extra) {
@@ -5607,8 +5613,8 @@ function installSecrets(PF) {
       sound.playRoar();
       sound.playUnlock();
       this.buzz(40);
-      this.addFloatingText(f.x, f.y, `ДРАКОН! +💰${this.fmtNum(coins)}`, '#ffd23f', 11);
-      this.addFloatingText(f.x, f.y + 22, `+${this.fmtNum(xp)} ОПЫТА`, '#9fe6ff', 10);
+      this.addFloatingText(f.x, f.y, t('ДРАКОН! +💰{0}', this.fmtNum(coins)), '#ffd23f', 11);
+      this.addFloatingText(f.x, f.y + 22, t('+{0} ОПЫТА', this.fmtNum(xp)), '#9fe6ff', 10);
       for (let i = 0; i < 3; i++) this.spawnHarvestParticles(f.x + (i - 1) * 20, f.y);
       this.flyItem(f.x, f.y, '💰', 'coinsVal', 6);
       f.caught = true;
@@ -5627,7 +5633,7 @@ function installSecrets(PF) {
         if (!t.hintAt || Date.now() - t.hintAt > 1500) {
           t.hintAt = Date.now();
           const left = Math.max(1, Math.ceil(ST.interval - t.t));
-          this.secText(g.cx, g.y + 10, `ЕЩЁ ${left} С`, '#9fe6ff', 9);
+          this.secText(g.cx, g.y + 10, t('ЕЩЁ {0} С', left), '#9fe6ff', 9);
           sound.playClick();
         }
         return true;
@@ -5636,7 +5642,7 @@ function installSecrets(PF) {
       if (n === 0) {
         if (!t.hintAt || Date.now() - t.hintAt > 1500) {
           t.hintAt = Date.now();
-          this.secText(g.cx, g.y + 10, 'НЕЧЕГО УСКОРЯТЬ', '#ffffff', 9);
+          this.secText(g.cx, g.y + 10, t('НЕЧЕГО УСКОРЯТЬ'), '#ffffff', 9);
           sound.playClick();
         }
         return true;
@@ -5647,8 +5653,8 @@ function installSecrets(PF) {
       t.flash = 1;
       sfx.warp();
       this.buzz(40);
-      this.secText(g.cx, g.y + 6, 'ВРЕМЯ ВПЕРЁД!', '#7ffcff', 11);
-      this.secText(g.cx, g.y + 28, `СОЗРЕЛО: ${n}`, '#ffd23f', 10);
+      this.secText(g.cx, g.y + 6, t('ВРЕМЯ ВПЕРЁД!'), '#7ffcff', 11);
+      this.secText(g.cx, g.y + 28, t('СОЗРЕЛО: {0}', n), '#ffd23f', 10);
       return true;
     };
 
@@ -5698,7 +5704,7 @@ function installSecrets(PF) {
           f.tapped = true;
           sfx.whale();
           this.buzz(30);
-          this.addFloatingText(f.x, f.y - 20, 'КИТ ПОЁТ!', '#9fe6ff', 10);
+          this.addFloatingText(f.x, f.y - 20, t('КИТ ПОЁТ!'), '#9fe6ff', 10);
           for (let i = 0; i < 3 && gt.stars.length < SG.stars + 6; i++) dropStar(gt, f.x + (i - 1) * 30 * ws * 0.5, f.y + 10, i);
           return true;
         }
@@ -5708,7 +5714,7 @@ function installSecrets(PF) {
         if (!gt.hintAt || Date.now() - gt.hintAt > 1500) {
           gt.hintAt = Date.now();
           sfx.star(2);
-          if (!gt.fly) this.secText(g.cx, g.y + 10, gt.ready ? '...' : `КИТ ЧЕРЕЗ ${Math.max(1, Math.ceil(SG.interval - gt.t))} С`, '#9fe6ff', 9);
+          if (!gt.fly) this.secText(g.cx, g.y + 10, gt.ready ? '...' : t('КИТ ЧЕРЕЗ {0} С', Math.max(1, Math.ceil(SG.interval - gt.t))), '#9fe6ff', 9);
         }
         return true;
       }
@@ -5871,7 +5877,7 @@ function installSecrets(PF) {
           sound.playUnlock();
           this.startFireworks(4, 0.2);
           this.buzz(80);
-          if (n > 0) this.secText(g.cx, g.y + 20, `СОЗРЕЛО: ${n}`, '#ffd23f', 11);
+          if (n > 0) this.secText(g.cx, g.y + 20, t('СОЗРЕЛО: {0}', n), '#ffd23f', 11);
         }
         if (s.t >= TSHOW.end) {
           t.show = null;
@@ -6285,7 +6291,7 @@ function installSecrets(PF) {
       }
       if (d.show) this.drawBanner(d.show.t, {
         end: SHOW.end, t0: SHOW.land - 0.2, dim: 'rgba(20, 8, 40, A)', dimMax: 0.32,
-        l1: 'ТАЙНА РАСКРЫТА!', l2: 'ГОРА ДРАКОНА', l3: 'Лови дракона, когда он взлетит!',
+        l1: t('ТАЙНА РАСКРЫТА!'), l2: t('ГОРА ДРАКОНА'), l3: t('Лови дракона, когда он взлетит!'),
         c1: '#ffd23f', s1: '#5a1000', c2: '#ff7a5a', s2: '#2a0509',
       });
     };
@@ -6324,7 +6330,7 @@ function installSecrets(PF) {
         // стрелки на мгновение «поворачивают время»: лёгкий сепия-фильтр на раскрытии
         this.drawBanner(t.show.t, {
           end: TSHOW.end, t0: TSHOW.banner, dim: 'rgba(40, 24, 8, A)', dimMax: 0.3,
-          l1: 'ТАЙНА РАСКРЫТА!', l2: 'БАШНЯ ВРЕМЕНИ', l3: 'Тапни по башне: посевы вырастут мгновенно!',
+          l1: t('ТАЙНА РАСКРЫТА!'), l2: t('БАШНЯ ВРЕМЕНИ'), l3: t('Тапни по башне: посевы вырастут мгновенно!'),
           c1: '#ffd23f', s1: '#3a2000', c2: '#7ffcff', s2: '#07303a',
         });
       }
@@ -6427,7 +6433,7 @@ function installSecrets(PF) {
       if (s) {
         this.drawBanner(s.t, {
           end: GSHOW.end, t0: GSHOW.banner, dim: null, dimMax: 0,
-          l1: 'ТАЙНА РАСКРЫТА!', l2: 'ЗВЁЗДНЫЕ ВРАТА', l3: 'Лови звёзды, которые роняет кит!',
+          l1: t('ТАЙНА РАСКРЫТА!'), l2: t('ЗВЁЗДНЫЕ ВРАТА'), l3: t('Лови звёзды, которые роняет кит!'),
           c1: '#ffd23f', s1: '#1b0a52', c2: '#9fe6ff', s2: '#0b1038',
         });
       }
@@ -6881,8 +6887,12 @@ function installGuide(PF) {
     let target = key;
     let tab = 'upgrades';
     if (key === 'goldup' && !has((p) => this.canMakeGolden(p))) { target = 'golden'; tab = 'plots'; } // нет синих грядок: купить золотую
-    const what = { plotup: 'улучшенной', goldup: 'золотой', mythup: 'мифической' }[key];
-    this._guide = { target, tab, text: `${crop.icon} растёт только на ${what} грядке`, scrolled: false };
+    const text = {
+      plotup: t('{0} растёт только на улучшенной грядке', crop.icon),
+      goldup: t('{0} растёт только на золотой грядке', crop.icon),
+      mythup: t('{0} растёт только на мифической грядке', crop.icon),
+    }[key];
+    this._guide = { target, tab, text, scrolled: false };
     this.watchGuide();
     sound.ensureContext();
     sound.playClick();

@@ -1,8 +1,9 @@
+import { t } from './i18n.js';
 // crops, upgrades and balance configs
 export const CROPS = {
   wheat: {
     id: 'wheat',
-    name: 'Пшеница',
+    name: t('Пшеница'),
     icon: '🌾',
     seedCost: 2,
     sellPrice: 5,
@@ -13,7 +14,7 @@ export const CROPS = {
   },
   carrot: {
     id: 'carrot',
-    name: 'Морковь',
+    name: t('Морковь'),
     icon: '🥕',
     seedCost: 8,
     sellPrice: 18,
@@ -24,7 +25,7 @@ export const CROPS = {
   },
   tomato: {
     id: 'tomato',
-    name: 'Томат',
+    name: t('Томат'),
     icon: '🍅',
     seedCost: 25,
     sellPrice: 55,
@@ -35,7 +36,7 @@ export const CROPS = {
   },
   corn: {
     id: 'corn',
-    name: 'Кукуруза',
+    name: t('Кукуруза'),
     icon: '🌽',
     seedCost: 80,
     sellPrice: 180,
@@ -46,7 +47,7 @@ export const CROPS = {
   },
   strawberry: {
     id: 'strawberry',
-    name: 'Клубника',
+    name: t('Клубника'),
     icon: '🍓',
     seedCost: 250,
     sellPrice: 580,
@@ -57,7 +58,7 @@ export const CROPS = {
   },
   watermelon: {
     id: 'watermelon',
-    name: 'Арбуз',
+    name: t('Арбуз'),
     icon: '🍉',
     seedCost: 800,
     sellPrice: 1800,
@@ -68,7 +69,7 @@ export const CROPS = {
   },
   pumpkin: {
     id: 'pumpkin',
-    name: 'Тыква',
+    name: t('Тыква'),
     icon: '🎃',
     seedCost: 2000,
     sellPrice: 3500,
@@ -80,7 +81,7 @@ export const CROPS = {
   },
   grapes: {
     id: 'grapes',
-    name: 'Виноград',
+    name: t('Виноград'),
     icon: '🍇',
     seedCost: 3500,
     sellPrice: 6000,
@@ -92,7 +93,7 @@ export const CROPS = {
   },
   apple: {
     id: 'apple',
-    name: 'Золотое яблоко',
+    name: t('Золотое яблоко'),
     icon: '🍎',
     seedCost: 6000,
     sellPrice: 10300,
@@ -104,7 +105,7 @@ export const CROPS = {
   },
   peach: {
     id: 'peach',
-    name: 'Персик бессмертия',
+    name: t('Персик бессмертия'),
     icon: '🍑',
     seedCost: 10000,
     sellPrice: 16900,
@@ -116,7 +117,7 @@ export const CROPS = {
   },
   dragon: {
     id: 'dragon',
-    name: 'Драконий плод',
+    name: t('Драконий плод'),
     icon: '🐲',
     seedCost: 18000,
     sellPrice: 29000,
@@ -131,7 +132,7 @@ export const CROPS = {
 // Золотая груша: 12 уровень, золотые грядки (цены черновые, подгоним симуляцией)
 CROPS.pear = {
   id: 'pear',
-  name: 'Золотая груша',
+  name: t('Золотая груша'),
   icon: '🍐',
   seedCost: 25000,
   sellPrice: 42000,
@@ -145,7 +146,7 @@ CROPS.pear = {
 // Золотой ананас: 14 уровень, золотые грядки
 CROPS.pineapple = {
   id: 'pineapple',
-  name: 'Золотой ананас',
+  name: t('Золотой ананас'),
   icon: '🍍',
   seedCost: 40000,
   sellPrice: 72000,
@@ -161,7 +162,7 @@ CROPS.pineapple = {
 // Плод феникса: 16 уровень
 CROPS.phoenix = {
   id: 'phoenix',
-  name: 'Плод феникса',
+  name: t('Плод феникса'),
   icon: '🔥',
   seedCost: 90000,
   sellPrice: 220000,
@@ -175,7 +176,7 @@ CROPS.phoenix = {
 // Звёздный плод: 19 уровень
 CROPS.star = {
   id: 'star',
-  name: 'Звёздный плод',
+  name: t('Звёздный плод'),
   icon: '🌟',
   seedCost: 180000,
   sellPrice: 440000,
@@ -189,7 +190,7 @@ CROPS.star = {
 // Галактический плод: 23 уровень
 CROPS.galactic = {
   id: 'galactic',
-  name: 'Галактический плод',
+  name: t('Галактический плод'),
   icon: '🌌',
   seedCost: 400000,
   sellPrice: 1000000,
@@ -249,8 +250,8 @@ export const NEIGHBOR_BONUS = 0.15;
 export const UPGRADES = {
   speed: {
     id: 'speed',
-    name: 'Удобрения',
-    description: 'Культуры растут быстрее',
+    name: t('Удобрения'),
+    description: t('Культуры растут быстрее'),
     icon: '⚡',
     baseCost: 40,
     costMultiplier: 3.3,
@@ -259,8 +260,8 @@ export const UPGRADES = {
   },
   value: {
     id: 'value',
-    name: 'Селекция',
-    description: 'Урожай продаётся дороже',
+    name: t('Селекция'),
+    description: t('Урожай продаётся дороже'),
     icon: '💎',
     baseCost: 60,
     costMultiplier: 3.5,
@@ -269,8 +270,8 @@ export const UPGRADES = {
   },
   wisdom: {
     id: 'wisdom',
-    name: 'Мудрость',
-    description: 'Больше опыта за каждый сбор урожая',
+    name: t('Мудрость'),
+    description: t('Больше опыта за каждый сбор урожая'),
     icon: '📘',
     levelReq: 13, // в магазине появляется с этого уровня
     baseCost: 1500000,
@@ -280,8 +281,8 @@ export const UPGRADES = {
   },
   autoHarvest: {
     id: 'autoHarvest',
-    name: 'Автосбор',
-    description: 'Сам собирает созревший урожай',
+    name: t('Автосбор'),
+    description: t('Сам собирает созревший урожай'),
     icon: '🧺',
     baseCost: 150,
     costMultiplier: 3.6,
@@ -298,101 +299,101 @@ export const GROW_SCALE = 0.75;
 export const BUILDINGS = {
   coop: {
     id: 'coop',
-    name: 'Курятник',
+    name: t('Курятник'),
     icon: '🐔',
     cost: 2000,
     levelReq: 3,
-    desc: 'Несёт яйца: тапни по зданию и получи монеты',
+    desc: t('Несёт яйца: тапни по зданию и получи монеты'),
   },
   shop: {
     id: 'shop',
-    name: 'Лавка',
+    name: t('Лавка'),
     icon: '🏪',
     cost: 28000,
     levelReq: 5,
-    desc: 'Заказы покупателей: награда в 2 раза выше цены',
+    desc: t('Заказы покупателей: награда в 2 раза выше цены'),
   },
   apiary: {
     id: 'apiary',
-    name: 'Пасека',
+    name: t('Пасека'),
     icon: '🐝',
     cost: 100000,
     levelReq: 6,
-    desc: 'Пчела пролетает над полем: поймай её, и рост ускорится',
+    desc: t('Пчела пролетает над полем: поймай её, и рост ускорится'),
   },
   scarecrow: {
     id: 'scarecrow',
-    name: 'Пугало',
+    name: t('Пугало'),
     icon: '👨‍🌾',
     cost: 700000,
     levelReq: 7,
-    desc: 'Шанс золотого урожая ×5 при каждом сборе',
+    desc: t('Шанс золотого урожая ×5 при каждом сборе'),
   },
   mill: {
     id: 'mill',
-    name: 'Мельница',
+    name: t('Мельница'),
     icon: '🌾',
     cost: 3500000,
     levelReq: 11,
-    desc: 'Каждый сбор урожая даёт на 50% больше опыта',
+    desc: t('Каждый сбор урожая даёт на 50% больше опыта'),
   },
   
   // ---------- Здания позднего этапа ----------
   fountain: {
     id: 'fountain',
-    name: 'Фонтан',
+    name: t('Фонтан'),
     icon: '⛲',
     cost: 15000000,
     levelReq: 13,
-    desc: 'Раз в 45 секунд появляется свиток: тапни по зданию и получи опыт',
+    desc: t('Раз в 45 секунд появляется свиток: тапни по зданию и получи опыт'),
   },
   castle: {
     id: 'castle',
-    name: 'Замок',
+    name: t('Замок'),
     icon: '🏰',
     cost: 30000000,
     levelReq: 15,
-    desc: 'Раз в минуту появляется сундук: тапни по замку и получи монеты',
+    desc: t('Раз в минуту появляется сундук: тапни по замку и получи монеты'),
   },
   academy: {
     id: 'academy',
-    name: 'Академия',
+    name: t('Академия'),
     icon: '🎓',
     cost: 300000000,
     levelReq: 17,
-    desc: 'Каждые 45 секунд включается на 10 секунд: рост культур ×2,5',
+    desc: t('Каждые 45 секунд включается на 10 секунд: рост культур ×2,5'),
   },
   observatory: {
     id: 'observatory',
-    name: 'Обсерватория',
+    name: t('Обсерватория'),
     icon: '🔭',
     cost: 600000000,
     levelReq: 18,
-    desc: 'Иногда падает звезда: поймай её и получи монеты и опыт',
+    desc: t('Иногда падает звезда: поймай её и получи монеты и опыт'),
   },
   exchange: {
     id: 'exchange',
-    name: 'Биржа',
+    name: t('Биржа'),
     icon: '📈',
     cost: 1000000000,
     levelReq: 20,
-    desc: 'Весь урожай продаётся дороже на 33%',
+    desc: t('Весь урожай продаётся дороже на 33%'),
   },
   alchemist: {
     id: 'alchemist',
-    name: 'Башня алхимика',
+    name: t('Башня алхимика'),
     icon: '🧪',
     cost: 2000000000,
     levelReq: 22,
-    desc: 'Раз в минуту на 15 секунд золотые и мифические грядки растут в 3 раза быстрее',
+    desc: t('Раз в минуту на 15 секунд золотые и мифические грядки растут в 3 раза быстрее'),
   },
   wheel: {
     id: 'wheel',
-    name: 'Космическое колесо',
+    name: t('Космическое колесо'),
     icon: '🪐',
     cost: 5000000000,
     levelReq: 25,
-    desc: 'Последняя цель игры! Раз в минуту салют и урожай ×2 на 20 секунд',
+    desc: t('Последняя цель игры! Раз в минуту салют и урожай ×2 на 20 секунд'),
   },
 };
 
@@ -401,36 +402,36 @@ export const BUILDINGS = {
 // Купить можно, когда построено колесо (requires) и хватает денег. После покупки показываем раскрытие.
 export const SECRET_BUILDING = {
   id: 'dragon',
-  name: 'Гора дракона',
+  name: t('Гора дракона'),
   icon: '🐉',
   cost: 25000000000,
   requires: 'wheel',
-  hiddenName: 'Тайна',
-  hiddenDesc: 'Никто не знает, что скрыто за этой ценой...',
-  desc: 'Раз в 45 секунд над полем пролетает дракон: поймай его и получи монеты и опыт',
+  hiddenName: t('Тайна'),
+  hiddenDesc: t('Никто не знает, что скрыто за этой ценой...'),
+  desc: t('Раз в 45 секунд над полем пролетает дракон: поймай его и получи монеты и опыт'),
 };
 
 // Башня времени (после Горы дракона): тапни по ней, и все растущие посевы мгновенно созреют.
 export const SECRET_TOWER = {
   id: 'tower',
-  name: 'Башня времени',
+  name: t('Башня времени'),
   icon: '⏳',
   cost: 50000000000,
-  hiddenName: 'Тайна',
-  hiddenDesc: 'Говорят, там время идёт иначе...',
-  desc: 'Раз в 90 секунд тапни по башне: все растущие посевы мгновенно созревают',
+  hiddenName: t('Тайна'),
+  hiddenDesc: t('Говорят, там время идёт иначе...'),
+  desc: t('Раз в 90 секунд тапни по башне: все растущие посевы мгновенно созревают'),
   interval: 90, // секунд между включениями
 };
 
 // Звёздные врата (после Башни времени): из врат в пруду выплывает космический кит и роняет звёзды.
 export const SECRET_GATE = {
   id: 'gate',
-  name: 'Звёздные врата',
+  name: t('Звёздные врата'),
   icon: '🐋',
   cost: 200000000000,
-  hiddenName: 'Тайна',
-  hiddenDesc: 'Дальше только звёзды...',
-  desc: 'Раз в 75 секунд из врат выплывает космический кит и роняет звёзды: лови их, получай монеты и опыт',
+  hiddenName: t('Тайна'),
+  hiddenDesc: t('Дальше только звёзды...'),
+  desc: t('Раз в 75 секунд из врат выплывает космический кит и роняет звёзды: лови их, получай монеты и опыт'),
   interval: 75,      // секунд между выходами кита
   flySeconds: 15,    // сколько кит плывёт над полем
   stars: 12,         // сколько звёзд он роняет
@@ -484,12 +485,12 @@ export const BUILDING_SETTINGS = {
 };
 // Декор: только красота (опыта и монет не даёт), ставится сам по карте. Цена примерно в 15 раз ниже здания того же уровня.
 export const DECOR = [
-  { id: 'bench',     name: 'Скамейка',        desc: 'Присесть и посмотреть на грядки',         levelReq: 5,  cost: 2000 },
-  { id: 'flowers',   name: 'Клумба',          desc: 'Цветы всех цветов радуги',                levelReq: 6,  cost: 6000 },
-  { id: 'mailbox',   name: 'Почтовый ящик',   desc: 'Для писем от соседей-фермеров',           levelReq: 7,  cost: 45000 },
-  { id: 'birdhouse', name: 'Скворечник',      desc: 'В нём живёт маленькая птичка',            levelReq: 9,  cost: 100000 },
-  { id: 'lantern',   name: 'Фонарь',          desc: 'Тёплый огонёк у фермы',                   levelReq: 11, cost: 230000 },
-  { id: 'flags',     name: 'Гирлянда флажков', desc: 'Праздник каждый день',                   levelReq: 13, cost: 1000000 },
-  { id: 'fountain',  name: 'Фонтанчик',       desc: 'Журчит и блестит на солнце',              levelReq: 15, cost: 2000000 },
-  { id: 'tree',      name: 'Ёлочка',          desc: 'С огоньками, как в праздник',             levelReq: 17, cost: 20000000 },
+  { id: 'bench',     name: t('Скамейка'),        desc: t('Присесть и посмотреть на грядки'),         levelReq: 5,  cost: 2000 },
+  { id: 'flowers',   name: t('Клумба'),          desc: t('Цветы всех цветов радуги'),                levelReq: 6,  cost: 6000 },
+  { id: 'mailbox',   name: t('Почтовый ящик'),   desc: t('Для писем от соседей-фермеров'),           levelReq: 7,  cost: 45000 },
+  { id: 'birdhouse', name: t('Скворечник'),      desc: t('В нём живёт маленькая птичка'),            levelReq: 9,  cost: 100000 },
+  { id: 'lantern',   name: t('Фонарь'),          desc: t('Тёплый огонёк у фермы'),                   levelReq: 11, cost: 230000 },
+  { id: 'flags',     name: t('Гирлянда флажков'), desc: t('Праздник каждый день'),                   levelReq: 13, cost: 1000000 },
+  { id: 'fountain',  name: t('Фонтанчик'),       desc: t('Журчит и блестит на солнце'),              levelReq: 15, cost: 2000000 },
+  { id: 'tree',      name: t('Ёлочка'),          desc: t('С огоньками, как в праздник'),             levelReq: 17, cost: 20000000 },
 ];
