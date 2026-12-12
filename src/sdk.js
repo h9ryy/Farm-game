@@ -42,6 +42,21 @@ export class YandexSDK {
     }
   }
 
+    // Геймплей идёт или стоит (требование Яндекса п. 1.19): start во время игры, stop при сворачивании и во время рекламы
+  gameplayStart() {
+    try {
+      const api = this.ysdk && this.ysdk.features && this.ysdk.features.GameplayAPI;
+      if (api && !this._playing) { this._playing = true; api.start(); }
+    } catch (e) {}
+  }
+
+  gameplayStop() {
+    try {
+      const api = this.ysdk && this.ysdk.features && this.ysdk.features.GameplayAPI;
+      if (api && this._playing) { this._playing = false; api.stop(); }
+    } catch (e) {}
+  }
+
   // Сообщаем платформе, что игра загружена и можно играть (вызывать после загрузки сохранения)
   gameReady() {
     try {

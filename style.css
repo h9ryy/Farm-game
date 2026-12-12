@@ -111,6 +111,10 @@ html, body {
   box-shadow: inset -4px -4px 0 #2fa862, inset 4px 4px 0 #c8f7dc, 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 .sell-btn.ad-btn.active { background: #ffd23f; animation: shopPulse 0.9s infinite alternate; }
+/* Подпись «РЕКЛАМА: x2 ДОХОД» длиннее прежней: на ПК чуть мельче, чтобы панель осталась в одну строку (на телефоне размер задаёт --u ниже) */
+@media (min-height: 561px) {
+  .sell-btn.ad-btn { font-size: 12px; padding: 18px 18px; }
+}
 .ad-btn:disabled { cursor: default; opacity: 0.85; }
 .ad-btn:disabled:not(.active) { filter: grayscale(0.6); }
 .ad-btn:disabled:active { transform: none; }

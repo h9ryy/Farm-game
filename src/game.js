@@ -14,7 +14,7 @@ const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1270, 2150, 3200, 4300, 5600, 
 const LEVEL_CHESTS = [21, 24];
 const MAX_LEVEL = LEVEL_XP.length - 1;
 // Перед выпуском игры поставь false: отключит служебные адреса ?reset и ?win
-const DEV_TOOLS = true;
+const DEV_TOOLS = false;
 const AD_BONUS_SECONDS = 60; // длительность бонуса за рекламу (x2 доход + автосбор)
 const MAX_SPAN = 8;   // ферму можно строить в любую сторону, но рамка вокруг всего не больше 8x8 клеток
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
@@ -1721,6 +1721,7 @@ class PixelFarm {
     }
     this.queuePopups();
     sdk.gameReady(); // сообщаем Яндексу, что игра загружена и можно играть
+    sdk.gameplayStart(); // и что геймплей начался
 
     // Проверка экрана «Игра пройдена»: открой игру с адресом вида http://127.0.0.1:5500/?win (перед релизом убрать)
     if (DEV_TOOLS && (window.location.search || '').includes('win')) setTimeout(() => this.startWin(), 800);
@@ -1732,8 +1733,10 @@ class PixelFarm {
       if (document.hidden) {
         this.saveGame();
         sound.setPaused(true);
-      } else if (document.hasFocus()) {
-        sound.setPaused(false);
+        sdk.gameplayStop();
+      } else {
+        if (document.hasFocus()) sound.setPaused(false);
+        if (!this.adBusy) sdk.gameplayStart();
       }
     });
     window.addEventListener('blur', () => sound.setPaused(true));
@@ -2899,7 +2902,7 @@ class PixelFarm {
       return t('x2 ДОХОД {0}с', left);
     }
     if (this.adBusy) return t('🎬 ЖДИТЕ…');
-    return t('🎬 x2 ДОХОД');
+    return t('🎬 РЕКЛАМА: x2 ДОХОД');
   }
 
   // Обновляет подпись и блокировку кнопки (только если что-то изменилось)
@@ -2931,7 +2934,7 @@ class PixelFarm {
       this.adRefresh();
     };
     sdk.showRewarded({
-      onOpen: () => sound.setPaused(true),
+      onOpen: () => { sound.setPaused(true); sdk.gameplayStop(); },
       onRewarded: () => {
         this.adBonusUntil = Date.now() + AD_BONUS_SECONDS * 1000;
         sound.playUnlock();
@@ -2939,7 +2942,7 @@ class PixelFarm {
         this.adRefresh();
       },
       onClose: () => {
-        if (!document.hidden) sound.setPaused(false);
+        if (!document.hidden) { sound.setPaused(false); sdk.gameplayStart(); }
         done();
       },
       onError: () => {
