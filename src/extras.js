@@ -108,7 +108,7 @@ addGrowArt(GROW_ART);
 // ======================= 3. ПЕРЕНОС: ПРОВЕРКИ =======================
 // Можно ли оставить ферму в таком виде: грядки связаны, каждое здание касается ровно одной грядки,
 // ферма влезает в рамку, под калиткой нет здания
-function layoutOk(game, plots, buildings) {
+function layoutOk(game, plots, buildings, skipGate = false) {
   if (plots.length === 0) return false;
   const key = (x, y) => `${x},${y}`;
   const set = new Set(plots.map((p) => key(p.x, p.y)));
@@ -138,7 +138,7 @@ function layoutOk(game, plots, buildings) {
   const maxRow = Math.max(...plots.map((c) => c.y));
   const meanX = plots.reduce((a, c) => a + c.x, 0) / plots.length;
   const gate = plots.filter((c) => c.y === maxRow).reduce((a, c) => (Math.abs(c.x - meanX) < Math.abs(a.x - meanX) ? c : a));
-  if (buildings.some((b) => b.x === gate.x && b.y > maxRow)) return false;
+  if (!skipGate && buildings.some((b) => b.x === gate.x && b.y > maxRow)) return false;
   return true;
 }
 
@@ -155,15 +155,16 @@ export function plotMoveSlots(game, plot) {
       const k = `${x},${y}`;
       if (occupied.has(k) || seen.has(k)) return;
       seen.add(k);
-      // грядки не ставим вплотную к зданиям
-      if (game.buildings.some((b) => Math.abs(b.x - x) + Math.abs(b.y - y) === 1)) return;
-      if (layoutOk(game, [...others, { x, y }], game.buildings)) out.push({ x, y });
+      // Рядом со зданием можно: оно переедет само, если ему есть куда (planBuildingMoves)
+      const next = [...others, { x, y }];
+      if (layoutOk(game, next, game.buildings, true) && game.planBuildingMoves(next, game.buildings) !== null) out.push({ x, y });
     });
   });
   return out;
 }
 
-// Куда можно переставить здание (его собственная клетка не считается)
+// Куда можно переставить здание: на свободное место или поменяться местами с другим зданием (swap: true).
+// Обмен нужен, когда вся ферма застроена и свободных клеток нет.
 export function buildingMoveSlots(game, b) {
   const keep = game.buildings;
   game.buildings = keep.filter((q) => q !== b);
@@ -173,7 +174,9 @@ export function buildingMoveSlots(game, b) {
   } finally {
     game.buildings = keep;
   }
-  return slots.filter((s) => !(s.x === b.x && s.y === b.y));
+  const free = slots.filter((s) => !(s.x === b.x && s.y === b.y));
+  const swaps = game.buildings.filter((q) => q !== b).map((q) => ({ x: q.x, y: q.y, swap: true }));
+  return [...free, ...swaps];
 }
 
 // ======================= УСТАНОВКА В ИГРУ =======================
@@ -319,10 +322,20 @@ export function installExtras(PF) {
     }
     this.coins -= m.cost;
     const obj = m.kind === 'plot' ? m.plot : m.building;
+    // Здание ставят на клетку другого здания: они меняются местами (обе клетки уже подходят зданиям)
+    const other = m.kind === 'building' ? this.buildings.find((q) => q !== m.building && q.x === x && q.y === y) : null;
+    if (other) {
+      other.x = obj.x;
+      other.y = obj.y;
+    }
     obj.x = x;
     obj.y = y;
     // Перенесли грядку, рядом с которой стояло здание: здание само переезжает к ближайшей подходящей грядке
-    if (m.kind === 'plot') this.relocateBuildings();
+    let moved = [];
+    if (m.kind === 'plot') {
+      moved = this.moveBuildingsForPlan();
+      this.relocateBuildings();
+    }
     this.moving = null;
     this.placing = false;
     this.upgrading = false;
@@ -331,6 +344,11 @@ export function installExtras(PF) {
     const { px, py } = this.plotPos(obj);
     this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('ПЕРЕСТАВЛЕНО!'), '#7bed9f');
     this.spawnHarvestParticles(px + this.tile / 2, py + this.tile / 2);
+    if (other) {
+      const o = this.plotPos(other);
+      this.addFloatingText(o.px + this.tile / 2, o.py + this.tile / 2, t('ПЕРЕСТАВЛЕНО!'), '#7bed9f');
+    }
+    this.showMovedBuildings(moved);
     this.buzz(30);
     sound.playUnlock();
     this.updateUI();
@@ -479,7 +497,7 @@ export function installExtras(PF) {
       const cost = this.buildingMoveCost(b.id);
       const hasSlots = buildingMoveSlots(this, b).length > 0;
       const can = hasSlots && this.coins >= cost;
-      html += card(this.shopIcon(iconKey), def.name, t('Переставить на другое место за 10% от цены здания'),
+      html += card(this.shopIcon(iconKey), def.name, t('Переставить или поменять местами с другим зданием за 10% от цены'),
         t('Уровень {0}', lvl), 'mv:b:' + b.id, can, !hasSlots, hasSlots ? '💰' + this.fmtNum(cost) : t('НЕТ МЕСТА'), lvl > 1 ? 'built tier' + lvl : 'built');
     });
 

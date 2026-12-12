@@ -14,7 +14,7 @@ const LEVEL_XP = [0, 0, 8, 24, 48, 104, 200, 480, 1270, 2150, 3200, 4300, 5600, 
 const LEVEL_CHESTS = [21, 24];
 const MAX_LEVEL = LEVEL_XP.length - 1;
 // Перед выпуском игры поставь false: отключит служебные адреса ?reset и ?win
-const DEV_TOOLS = false;
+const DEV_TOOLS = true;
 const AD_BONUS_SECONDS = 60; // длительность бонуса за рекламу (x2 доход + автосбор)
 const MAX_SPAN = 8;   // ферму можно строить в любую сторону, но рамка вокруг всего не больше 8x8 клеток
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
@@ -1070,9 +1070,58 @@ class PixelFarm {
     return slots;
   }
 
-  // Куда можно поставить грядку: не вплотную к зданиям (здания стоят снаружи фермы)
+  // Куда можно поставить грядку. Рядом со зданием тоже можно: здания, которым это мешает, переедут сами.
+  // Если им некуда переехать, такая клетка недоступна.
   plotSlots() {
-    return this.freeSlots().filter(({ x, y }) => !this.buildings.some((b) => Math.abs(b.x - x) + Math.abs(b.y - y) === 1));
+    return this.freeSlots().filter(({ x, y }) => this.planBuildingMoves([...this.plots, { x, y }], this.buildings) !== null);
+  }
+
+  // План переезда зданий после изменения грядок. Здание должно касаться ровно одной грядки и не стоять под калиткой.
+  // Возвращает список переездов [{ b, x, y }] (пустой, если все на местах) или null, если кому-то некуда встать.
+  // Ничего не меняет: на время подсчёта подставляет грядки и здания, потом возвращает как было.
+  planBuildingMoves(plots, buildings) {
+    if (plots.length === 0) return null;
+    const touching = (b) => plots.filter((p) => Math.abs(p.x - b.x) + Math.abs(p.y - b.y) === 1).length;
+    const maxRow = Math.max(...plots.map((c) => c.y));
+    const meanX = plots.reduce((a, c) => a + c.x, 0) / plots.length;
+    const gate = plots.filter((c) => c.y === maxRow).reduce((a, c) => (Math.abs(c.x - meanX) < Math.abs(a.x - meanX) ? c : a));
+    const fine = (b) => touching(b) === 1 && !(b.x === gate.x && b.y > maxRow);
+    const bad = buildings.filter((b) => !fine(b));
+    if (bad.length === 0) return [];
+    const placed = buildings.filter(fine).map((b) => ({ x: b.x, y: b.y }));
+    const savedPlots = this.plots;
+    const savedBuildings = this.buildings;
+    const moves = [];
+    try {
+      this.plots = plots;
+      for (const b of bad) {
+        this.buildings = placed;
+        const slots = this.buildingSlots();
+        if (slots.length === 0) return null;
+        slots.sort((m, n) => Math.abs(m.x - b.x) + Math.abs(m.y - b.y) - (Math.abs(n.x - b.x) + Math.abs(n.y - b.y)));
+        placed.push({ x: slots[0].x, y: slots[0].y });
+        moves.push({ b, x: slots[0].x, y: slots[0].y });
+      }
+    } finally {
+      this.plots = savedPlots;
+      this.buildings = savedBuildings;
+    }
+    return moves;
+  }
+
+  // Переезд зданий по плану (после новой или перенесённой грядки). Возвращает переехавшие здания.
+  moveBuildingsForPlan() {
+    const plan = this.planBuildingMoves(this.plots, this.buildings) || [];
+    plan.forEach(({ b, x, y }) => { b.x = x; b.y = y; });
+    return plan.map((m) => m.b);
+  }
+
+  // Надпись над зданиями, которые переехали
+  showMovedBuildings(list) {
+    list.forEach((b) => {
+      const { px, py } = this.plotPos(b);
+      this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('ПЕРЕСТАВЛЕНО!'), '#7bed9f', 10);
+    });
   }
 
   // Куда можно поставить здание: на краю фермы, касаясь ровно одной грядки (не внутри фермы)
@@ -1187,6 +1236,7 @@ class PixelFarm {
     this.coins -= cost;
     this.plots.push({ x, y, crop: null, state: 'empty', plantedAt: 0, ripeAt: 0, premium: type === 'golden', upgraded: false, lastCrop: null });
     this.stats.plots += 1;
+    const moved = this.moveBuildingsForPlan(); // здания рядом с новой грядкой переезжают на другое место
     this.keepPlacing(type);
     const { px, py } = this.plotPos({ x, y });
     this.addFloatingText(px + this.tile / 2, py + this.tile / 2, t('НОВАЯ ГРЯДКА!'), '#7bed9f');
@@ -1195,6 +1245,7 @@ class PixelFarm {
     sound.playUnlock();
     this.updateUI();
     this.resize();
+    this.showMovedBuildings(moved);
     this.saveGame();
   }
 
@@ -3109,7 +3160,7 @@ class PixelFarm {
       ctx.restore();
     });
 
-    if (this.placing) this.currentSlots().forEach((slot) => this.drawSlot(slot.x, slot.y));
+    if (this.placing) this.currentSlots().forEach((slot) => this.drawSlot(slot.x, slot.y, slot.swap));
 
     if (this.star) {
       const st = this.star;
@@ -4418,15 +4469,16 @@ class PixelFarm {
     }
   }
 
-  drawSlot(x, y) {
+  drawSlot(x, y, swap) {
     const ctx = this.ctx;
     const { px, py } = this.plotPos({ x, y });
     const t = this.tile;
     const pulse = 0.55 + 0.35 * Math.sin(Date.now() / 250);
     ctx.save();
-    ctx.fillStyle = `rgba(255, 243, 176, ${0.2 * pulse})`;
+    const rgb = swap ? '168, 216, 255' : '255, 243, 176'; // обмен зданий местами светится голубым
+    ctx.fillStyle = `rgba(${rgb}, ${0.2 * pulse})`;
     ctx.fillRect(px, py, t, t);
-    ctx.strokeStyle = `rgba(255, 243, 176, ${pulse})`;
+    ctx.strokeStyle = `rgba(${rgb}, ${pulse})`;
     ctx.lineWidth = 3;
     ctx.setLineDash([8, 6]);
     ctx.strokeRect(px + 2, py + 2, t - 4, t - 4);
@@ -4435,7 +4487,7 @@ class PixelFarm {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = `rgba(255, 255, 255, ${pulse})`;
-    ctx.fillText('+', px + t / 2, py + t / 2);
+    ctx.fillText(swap ? '🔄' : '+', px + t / 2, py + t / 2);
     ctx.restore();
   }
 

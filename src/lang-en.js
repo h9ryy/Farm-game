@@ -90,7 +90,7 @@ export const EN = {
   "ВЫБРАТЬ": "PICK",
   "ЗДАНИЯ": "BUILDINGS",
   "Зданий пока нет": "No buildings yet",
-  "Переставить на другое место за 10% от цены здания": "Move to another spot for 10% of the building price",
+  "Переставить или поменять местами с другим зданием за 10% от цены": "Move to another spot or swap places with another building for 10% of the price",
   "Уровень {0}": "Level {0}",
   "НЕТ МЕСТА": "NO SPACE",
   "Грядки": "Plots",
