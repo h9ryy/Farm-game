@@ -4614,20 +4614,6 @@ function installSecrets(PF) {
     }
 }
 
-  function line(grid, x0, y0, x1, y1, col, thick = 1) {
-    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
-    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
-    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-    let err = dx - dy;
-    for (;;) {
-      for (let j = 0; j < thick; j++) for (let i = 0; i < thick; i++) grid.set(x0 + i, y0 + j, col);
-      if (x0 === x1 && y0 === y1) break;
-      const e2 = 2 * err;
-      if (e2 > -dy) { err -= dy; x0 += sx; }
-      if (e2 < dx) { err += dx; y0 += sy; }
-    }
-}
-
   function mulberry(seed) {
     let a = seed >>> 0;
     return () => {
@@ -4639,314 +4625,91 @@ function installSecrets(PF) {
     };
 }
 
-  // ======================= ДРАКОН =======================
-  // Цвета по уровню здания: 1 красный, 2 багровый с золотыми рогами, 3 тёмный с золотом и огнём
-  const PALS = {
-    1: {
-      body: { base: '#d1362b', hi: '#f2674f', lo: '#9c1f26', edge: '#34090f' },
-      belly: { base: '#f3c969', hi: '#ffe39a', lo: '#d29a3a', edge: '#34090f' },
-      wing: { base: '#8a1f3d', hi: '#b8335c', lo: '#5a1229', edge: '#34090f' },
-      horn: '#efe3c4', hornLo: '#b9a77f', spike: '#f3c969', eye: '#ffe14a', claw: '#f4efe0', bone: '#3a0c16',
+  // ======================= ДРАКОН И ГОРА (новый рисунок) =======================
+  // Рисунки (пиксель-арт, 1 клетка рисунка = 1 пиксель) сжаты в строки: каждая буква — цвет из палитры, цифра после неё — сколько раз он повторяется,
+  // «.» — пустое место, «/» — конец строки. Внешних картинок нет: холст собирается кодом при первом показе.
+  const ART = {
+    dragonPal: ["#a6253d", "#3a1721", "#f7dd98", "#5c2a68", "#d19d60", "#611f4c", "#75397f", "#c4465a", "#751e39", "#a4c97e", "#4b462b", "#631931", "#f9eae4", "#331918", "#c98b52", "#501627", "#ac253d", "#fbeab2", "#b4374e", "#704c31", "#793b88", "#421626", "#54173c", "#787061", "#e7a83b", "#99263d", "#f5d185", "#e3b875", "#a66c48", "#841b37"],
+    fw: 61, fh: 46, mouthFire: [58, 28], // кадры полёта: размер и где у дракона рот (оттуда идёт огонь)
+    pw: 39, ph: 44, mouthP: [38, 4], feet: [22, 43], // сидящий дракон: размер, рот, точка под лапами
+    frames: {
+      f0: ".26BFN.32/.11NB3N4.7NF2B2.30/.12BF3ZSHB3.4NF4V.29/.13BD2FWLAH2BN.2NF5B.28/.14VU2D2WP2ZSNB2F6B.27/.14VU4GD2WPSHVF7N.26/.15VU6D2WQHVF7V.25/.15BU8DWZSB3VF3V.25/.15BGU8DPZHBCBF4BN2.22/.14FVU4FW5PZQbOWF4VbB.22/.14VGF4G5DW2ZHVF5WBJ.22/.13NBVU3G3U3F2DZHVF5V.2NV.4N.15/.16BGU6FGD2ZHVF4V.3NCV.3BTVB.12/.17BGU4WGUDWSVF5V.4NRB4E3B.11/.17BGU3WGU2DWSVF5B.5BaRMRVNE2N.10/.18VU2WGU3DWSVF4V.7BTbaMCNV2B2V.7/.18BGWGU4DPSVF4B.9Nb2PZH3SHB.6/.18BWGU5DVQIPF3B.5N2BVBNVZAQILA2HB.5/.18B4VU3GFLHVF3B.6BCRCLAQALY2PZQVB2.3/.23B2G2UWAHVF3B.6NBAQ3ALCMELA2H2V.2/.22TaTBU2WZSVF3V.3T2.2VPAQ3AYaYA2QALSVN/.22V3IVG2WZSPV2aT.2cCBVZdAQ3A2Q3AQ4PN/.17T2.NBH3QAVGWZAQVSHPB3NZA2dLQ3L2A3QMQ3PN/.B.15TaBH2Q5AGFLAQAQA2H3AQAdIBdQ2ALML4ML2VN/.RNB3.8T.2LNZA3Q6A2Q11AdEOLIA5Q3Z2V.2/.aR3N.3T.3TRPNPZA4Q3AQ15AaENB2V4P3VB2J.2/.NEbBN.2TRT.2B3ZAQ3AQ19OCaBJ.15/.BOBASB2V4BZ3AQ2LQ2AQ3dAQ7HQ3a2bB2J.16/.2NBIdH3QA8LVAQ4AVAQ3ALA2QPC2a2B.19/.4BVZA2QA3Q2AO3VAQ4AVECbOVZA3LaEBN.20/.6BVQOE2ObO3N2BAQ4PbaECI2AQ2BEOB.22/.8B6V4Z2AQ4Pb2ObPZQ2PcNBJ.22/.17BA5ZPB2NBV2PQ2VBIB.23/.17BAQIV3I3B.3VAQV2IV.23/.16NZAZPJVI2PJ.3BdQ2VLIV.23/.16BZ2VJ.BI2V.3NRZQIPEVJ.23/.15NRPaB.2NEVJ.4BCLB3.25/.16BJB.3N2.7B2.28/.16K.K.3K2.7K2.28/.61/.61/.61/.61/.61/.61/.61",
+      f1: ".61/.61/.61/.61/.61/.61/.61/.61/.61/.61/.61/.14B7.5B2.12B2.3V2.14/.10NB3H6SVB4RV.12BRV.2BEB2.12/.7NB2H2S2PL6QH2QCRB.12BaRNB2cE2B.11/.5NVH3LW3D8LPZHVBNB8N2.2BbR3cNOEB.10/.6BV3GUG3U5W2D2WZSBF8E2B.3NBb2MCB6.7/.10BG3U3GFWG2UWDWSVF8B2.6Nb2PdASH3P.6/.11BU3GW2GU4WDWSBVF6VX.4B3VB2ZAQILAQHB.5/.12VU2WG3U3FG2WZ2VF6V.6VRCXZQ2IOYPZAVN2.3/.12BDWGU5WU3DLQ2V3F3W.3T2.2NZAQ3LaMYLA2H2P.2/.12NV5G3WU5LQSBSVWVCT.2TCBNIPdQ3AbaYAQ3PSV./.18BGWDV3U3LAQ2BWc2VB4dSZdZQ13VX/.B.17V3ZA2IVUGWIA2PdAH4A4ZPZQ2L2Q3M2Q3VX/.RBVB2.8T.3VSQA2QA3W2FI2Q10A2ZBLQ2ALMRL3ML2BX/.aRCRB.3T.3TCKB2ZQ8A3Q12AHO2LdQ2A2Q4d2V.2/.BEaB2.2TRT.2B3ZA2Q20AQ2C2ON2B3V6B2J.2/.BEPS2N2B2VB2Z3QA2PAQ5dQ8HQ3a3OBVJ.15/.2B2IdH3Z3AQ5LVAQ5PQ4ALAQ2LCba2N2J.17/.4BVA2Q2A3Q3E3VAQ4AVECEOVZA2QVaEVB.20/.6V2AE3ObE3V3AQ4PECECTIA3VEOB.22/.8B4NB3V2ZAQ5BE2ObPZQ2PcNB.23/.17VAQ4ZVB3NBVPQ2V2LB.23/.17BAQIPV2I2LBJ.2VQ2VBIB.23/.16NZAdB.BI2V.4NdQ2VIdV.23/.16BQZV.2NI2V.3NRZALVEVJ.23/.15NRLCB.2NEVJ.4BCLBVBJ.24/.16BJNJ.2NBJ.6V2J.27/.16N.N.3N2.7N2.28/.61/.61/.61/.61/.61/.61/.61/.61",
+      f2: ".61/.61/.61/.61/.61/.61/.61/.61/.61/.61/.61/.61/.39BCB.3VN2.13/.40BRN3BE2OB.11/.41BC2R2TNE2B.10/.42NBbaMaPV2B3.7/.44Vb2PZQH4P.6/.40NB3V2PA3L2AQHV.5/.29T2.10VC3LZAQLY2LAQPB2.3/.22T2.5TCT.10B2A4QLRMYLQAH2V.2/.22TCKB2N2B2V.3T.3T2.2BVZAQ2AYCYZQA2PSBK/.22NBVH7BN2RT.2TRB2ZIAQ3A2QA4QAQVK/.17T2.B2H3Q7SH2cVBVB2ZA2dPQ3LPA3MAQ3VK/.B.15TCBH2A3Q2Z2SAQA2Q3H2A3Qd2VdA3LMIL3ML2BK/.RNB2.9T.2B2AQ4A2VGUFAHVAQ9dO2PIA3ZA4ZdB.2/.aRCRB.3T.3TRNBZ2AQ5AVGUWQSPAQ9aEB6V2B5J.2/.BECPV.2TCT.2B2VZA3Q5PGU2WHPAQ8OCbVJ.15/.VEPASBNBVB3SA2Q3PZQ3PGU2WZ2VAQ2HA3aCbVB.17/.2NVLdH3A3ZA2Q3dVZA2VGU3WAHBPAQ2PCbacN.19/.4B2ZAQ3A5OE2VAV2GU4WQSBZQ2dTCbNJ.20/.6V2ZOE2ObO3B2VAVGW2U3GWQVIAQPEcVJ.21/.8NB5N2BVZA2VU3FWUGWQ2PZBLB2FV.21/.16NZAQ2VU3GUW3FQPdBLIVF2N.20/.16BZAdPU6GUFWQCB2I2VF2EB.19/.15VZAIBGU4W5dQPbVI2BF2VEB.18/.15VQPVW5FG4FSPFVTEBF2VJB.19/.14NRPCV2G3U5WSVELVB2F3V.21/.15NJB.BU7FSPFBF7V.21/.20VU5FSV2BF7VJ.21/.20VU3GWSPJ.2BF6V.22/.20VU3WAV.5VF4B.23/.19NGUDZQV.7BF3B.23/.19BGZSPV.8BF2V.24/.18NZ2VB.10BFVJ.24/.17NVB2.12B2.26/.17K4.12T2.26",
+      fire: ".61/.61/.61/.61/.24NFVB.33/.10NBN4B.8VF2N.32/.11VF2ZSHLB2.5VF3B.31/.11BG2DW2ZH2N2.3VF4B.30/.12VU2D2FP2ZSVBV2F5B.29/.12NGU4D2WLSHVF7B.28/.13BU6D2WAHVF7V.27/.13BU8DWdSV4F4K.26/.13BU9DWZHVRVF4BN2.24/.13VU4FW6ZQaOWF4VEN.24/.12WGW4U4GDFWdHBF6N.2B2.3N2.16/.11NB2G2U7FD2dHVF5V.3VRB.2BEV2.14/.14BGU6WUD2ZHBF4V.4BCRN2BVE2N.13/.15BU5WU2DWSPF5V.5NbCR2EBO2NB.11/.16WU3WGU2DWSVF5B.6Ncb2RCB6N.8/.16NGUFGU3DWQVF4VJ.8VEaVZS5HP.B3.3/.16NGFGU4DWABF4V.6NB5ZQL2P2ZQSBH3V.2/.16NWGU6WAdVF3V.7BCREZQ2LY2cLQ2AQPZSNK/.16NB2V2U4DPHVF3V.8NPZdAQLYRacAQ4AQBK/.21NBU3DZHPF3V.8NVZA7QAIL4BK/.21caBU2DdQV2F2VT.3T2.2BIA3QAQZLMPM2WMF.2/.21B2V2U2WZSLBVLCT.2TCNVZdZA2QPVL2BWMX.X.3/.16T2.N2H2QAPUWZA2VSc2BNB3AQ2IVZQ2VL2IVJ.7/B.15TaBH2Q4AGDWAQAQ3HSHSAQ2dIBIQ2ZVH2dV.7/RB4.8T.2PBZQ7A3Q13dEcPdA3PRdHbX.5/CRC2B.3T.3KRPBLZA3Q21CbcB3dZ2PVMPMK.4/NEaVB.2TRT.2B2VAQ2A3Q17A2OCbB.4V2LZAL3B.4/BEPS2B2V2B3SA2Q3LA4Q2dQ8HQ3a2bPNJ.6V2Z2AQB.4/.B2dZH3A6Q3dVQ2A4VAQ3APAQ2LRb2aNJ.10NB2V.5/.3VPZA5Q2A2O3BQ3A3BECEOVZAQ2LaEVB.21/.5BVZE3OaOEONB2AQ3AVbaECTIQAQVbcV.23/.7VB9Z2AQ3ABE2ObVZQ2PcNBJ.23/.16BZA2Q2ZPV2B3V2Q2PVIB.24/.16BZALBV2I3B.3VQ2V2IB.24/.15BZAdB.VI2VJ.3NdQ2VIdB.24/.15VQAP.2BI2V.3NRZALPEVJ.24/.14NRPCB.2BEB.5VCPBVB.26/.15N.B.3B2.7B2.29/.15K.K.3K2.7K2.29/.61/.61/.61",
+      caught: ".24NBN.34/.10B3N3BN.7NWN2.32/.11BF3S3B3.4NF3V.31/.12VD2FW2AH2BN.2NF4V.30/.13BU2D2W2PZHNB2F5B.29/.13BU5D2WLAHVF6B.28/.14VU6D2WAHVF6B.27/.14BU8DWZSB4WF2V.26/.14BU9DWZHPCBF4BN2.23/.13XBGU3F3W4ZAbOWF4PEB.23/.13VGW4U3G2DW2ZHVF6B.24/.12NBVGU8WFDZHVF5VJ.2BV.4N.15/.15VU7WGD2ZHPF4V.4BRB.3BEN.13/.16BU5WU2DWSPF5B.5BRNB2VE3B.11/.16BGU3WU3DWSVF5B.6NaCR2B2E2N.10/.17BU2WGU3DWQVF4V.8BTbaRCNB2NB2.7/.17NGWGU4DWQBWF3V.10Vb2NdH5P.6/.17NFU6DWALVF3V.6NBVB3VZAQAQ3HB.5/.17NV3BGU3FLSVF3V.7BRC2LZA3V2Q2ABN2.3/.22BVGUGFZHPF2WB.7N2ZA3QPAQPA3SHB.2/.21TCTVU2FZSVF3LT.2T2.3BPAQ3AQ2A2Q3PSVK/.21B2VLVU2FQHVB2CcT.TRNBVIdAQ3LAQA2Q5VK/.16T2.NBH3A2PUWA2ZVScIB2VBZA2d2VQ3IVZAQAMQ3VK/B.15TaBH2QA3QAUFPA2ZAQAH3AQ2Ad2VIA3ZL6P2VK/RN4.8T.2KBZQ8A3Q12ASO2PIZA6Z3V.2/CRC2B.3T.3TCPNLZAQ9A2Q12C2EB5V6B2.3/BECNV.2TRT.2PB2ZAQA2Q17A3Sa2TNJ.15/NEVS2VBVB3NZA5PA2Q4dQ4AQAQHQ2Aa3cV.18/.BVIdH3QA2ZAQ2A2LVAQ2AQ2PQ4APZAQLCabaNB.19/.3VBdZQAQ2A3QE2OBA6VECEOPZA3PCbPB.21/.5NVZOE2ObOE2BV2A5VECOCTdA3VEOB.23/.7B9VZAQ4AVE2ObPZQ2POB2J.23/.16VAQ4ZB3N2BVPAQVBIB.24/.16BA2LVPVI3B.3VAQV2IV.24/.15NZAdV.VI2V.4NdAQVIdV.24/.15VAZB.2BIdV.3BRZQIVbVJ.24/.14BRVCN.2NEV.5BbLB2V.26/.15BJB.3NB.7N2.29/.15K.T.3K2.7K2.29/.61/.61/.61/.61/.61/.61/.61",
+      p0: ".18BRB.3BEN.12/.18BbRN2B2E2BV.10/.19BEaR2bNTE2B.9/.20NKEbR2VPVB2V.7/.22NEbPIQH2SHP.6/.19NB3P2ZA2L2AQHB.5/.11NB2.5BaC2cZA2LYbPAQVBN.3/.10NRCB.2NB2.VBSA4LaMYLQAH2B.2/.9NbaB.2NEB.4VIA2QAYaYAQ3PSBN/.7TNZA2V.NWB.4NIZQ3A2QAQ2AQ3VN/.6NS2AQ2V2F2V.3TBZPQ3L2A2QAMQ3VN/.5BSALAPABF3V.2TCNZVIQ3LPML3ML2VN/.4NSAL2APASVF2V.3TBAdPLA3ZAQA2I2V.2/.3NSZPFSLDWHVF2B.4BAQdLB9N.3/.3BAPDFSLDWHVF3N.3BAQ2IO2VJ.9/.2BALD2FdFD2LSVF2B.2TCVAQAEOV.10/.NHIFUWZPGDGWSBF3V.2TVAQAaEV.10/.NALU2WAWGFGWZSV2F2B.BWAQ2aC2B.9/NSLDU2WQWGFG2WdS2V3BLZQ4ECB.9/NAWGUWALGUFG3WLdS3VZAQ4aOaN.8/BAPGUWQLU2FGUG2DWdQ2AQ2AQ3a3B.8/HLDGUPALU2FGV2G2DWIA3Q5OC2V.8/SLDU2PALUV3.2VPFZA4Q5CE2B.8/QLGWVPZPB.2V.VI2A6Q3HAC3B.8/ALVJ.BIB.4BIA7Q5PEa2N.8/ZB.4B.4NLAQAPV2AQdQ4PEOEB.8/B.7TK.BZA3H3PALQ3AVabTB.8/B.7TCNZA6H2PVIQA2VEOB2.8/.5T.2VB2ZA7HVBIAQ2VEPIV.8/.5aNBZAdA8QVOPAQ2V2I2V.8/.2K.N2ZAQAd2A5Q2ABOBIQ2PVI2V.8/.2cBZA4d4A5ZPO3PAQVBI2V.8/.2NZQ2A2dIdVIPA2dPVB4VdAZVLI2PB.6/.NZQ3dIEO2cBZA2QA3SBIVLA3VPEIEB.5/.BAQ2dPEN4LdQ4daZRB3ZRZRB5.5/.BAQ2PEVJ.3BV4B6J.B3NBJ.8/.BA4VJ.31/.NIZA2HBN.8NB2.19/.2NIAQ2H2V2B5V2aRN.18/.2NVd2Q3A2Z3A4LERB.17/.4BVId2I4dP2VPb3aN.16/.6BV2B3V2.3B4NCN.15/.22NB.15/.22K2.15",
+      p1: ".39/.39/.20Nb3N2SH4N2H3B.2/.15BV.2NB4VAQPVZAZ2ALQHNK/.15BRNBR4PZQPVB2ZA2QA2QVT/.16Na2bEaPZQ2VZ2BZAQL2PLVT/.11BV2.3NBV.NLAQA4QAL2MWMX.2/.10NR2B.2N.3BPZA5Q2LMV2JX.3/.9NbaN.2NEN.NbCZA3QPVLP2V.6/.7XBAQ2B.NDV.3V2LZA4VZS2B.6/.6NZSQ3BNF2V.4NBIAQ2A2BMSHIF.4/.5NSALQLABF3V.3TBIdPQ2A3LPMBMV.3/.4NSZLWQWASVF2V.2TCNZd2Pd4A2P3V.3/.3BSZPWALDWSVF2B.3KBZQd2VB4IZA2P.3/.3VSLDWAWDWSVF2B.4BAQ2dOEB.2BV2BJ.3/.2BSID2LdF2DdSVF2B.3P2AQAE2B.10/.NSdFGWAWGFGWSVF3V.TRVA3aEV.10/.BAWGUWQLUFGWZSV2F2BJNLA3C3N.9/NSLDGUWQLUFG2PIS2PV2BPZA4ECB.9/BSLGUWZLGUFGUDWLZQS2VZA2QAQaOaN.8/VSWU2WAWU2FGUG2DWdQA4Q4a3B.8/HLDU2WAWGUFGV2G2DVIZA2Q5OaCB.8/SWDU2WAWGVBV.2V2IZA4Q5CE2V.8/AWGWVWAPB.2B.BLIZA5Q2ASZC3B.8/AWB.2BdV.4NIAQ2A3Q4A2PEC2B.8/AB.4B.4BVZQ2P3AQdAQ3PCE2B.8/P.7T2.VZA2QH3PZPAQ3Va2TB.8/V.7TCBZA5QSHV2dAQAVO2BV.8/.5T.2BV2A6QAHV2dQ2ABOBIV.8/.5aNBZQdQA7QVOLAQAB2I2V.8/.2T.NBZ2AQd2A8PENIA2BVI2V.8/.2cBZAQ2AdId2AQAQ2ZPO3VA2V2IdV.8/.2BZAQ3d2IVdPAQdPB3VB2AQ2VPdILN.6/.NZQ2AdIEO2cBZQ3A2ZSBIVdQ2ABPbZEN.5/.BAQ2ZLOBNB2IdAQ3dRdRBV2ARQRB2VB2.5/.BAQ2PEBJ.3B4V3B4J.B2VB2J.8/.BAQA2V.32/.BdA3HNB.8NB2.19/.2BIA2QH2B8VbRB.18/.2NBIdQ3A9dERB.17/.4BVId2I4dP2V2E2bRN.16/.6BVB3V3.3B5CN.15/.22NB.15/.22K2.15"
     },
-    2: {
-      body: { base: '#b3202f', hi: '#e04a54', lo: '#7d1220', edge: '#2a060d' },
-      belly: { base: '#ffd23f', hi: '#fff0a0', lo: '#d9a21f', edge: '#2a060d' },
-      wing: { base: '#6e1a4a', hi: '#a03470', lo: '#44102e', edge: '#2a060d' },
-      horn: '#ffd23f', hornLo: '#d9a21f', spike: '#ffd23f', eye: '#ffffff', claw: '#fff0a0', bone: '#2a060d',
-    },
-    3: {
-      body: { base: '#8f1428', hi: '#c93a4c', lo: '#5c0a1a', edge: '#1d0409' },
-      belly: { base: '#ffd23f', hi: '#fff6b8', lo: '#e0a41c', edge: '#1d0409' },
-      wing: { base: '#4c1170', hi: '#7a2fa6', lo: '#2f0a47', edge: '#1d0409' },
-      horn: '#fff3a0', hornLo: '#ffd23f', spike: '#ff9a1f', eye: '#7ffcff', claw: '#fff6b8', bone: '#1d0409',
-    },
+    mountain: { pal: ["#e74e27", "#4c3b76", "#9667aa", "#352753", "#725193", "#fdb63f", "#f3dfbb", "#5c2a3f", "#b889c6", "#f6cffb", "#f67c31", "#211e31", "#c34034", "#983334", "#779472", "#922ec1", "#5e4581", "#c5b48f", "#2a1f3e", "#572083", "#fc9b35", "#422f65", "#78313d", "#c77c4a", "#e589f7", "#ed5e28", "#c655e4", "#462943"], w: 117, h: 113, perch: [58, 25], data: ".27LIL.87/.27LIL.56L2.29/.27LIL.56LIL.28/.27LIL.56LIL.28/.27LIS.56LIS.28/.26LICS.56LIS.28/.26LICBL.55LICL.27/.26LICBS.55LIEL.27/.26LICBS.55LIEL.27/.26LIEBS.L.52LI2EL.27/.26LIB2S.LS.11L2.38LICB2L.26/.23L.2LIB2S.LQL.9LBL.34L2.2LICB2S.26/.22LIL.LCB2S.LQL.9LBL.34LIL.LICB2S.L.24/.22LIL.LCB2S.SQS.9LBL.21L2.11LIS.LC2B2L.L2.23/.22LIDLICB2DLQ2S.9LBS.21LQL.9SDIVLVC2QBL2IL.23/.22LIDSICB2DSQ2S.8LB2VL.20LQS.9LICVSVC2QVDLIL.23/.22LIQSICB3SQ2S.8LB2VL.20SQS.9LICVSVC2QV2SIS.23/.22LIQDE2B3DB2SL.7LB2VS.20LQS.9LIQVDQC2Q2VDIS.23/.21LIECDE2B3D2BS2.7LB2DS.19LBDS.9SCQVDC3Q2D2IVL.22/.21LIC2DE2B3D2BS2.6LVBD3L.4L10.3LB2DVS.7LE2QD2C2EQ2DCIDL.22/.21LIEQDBE2B2D2VDL.6SB3D2S2.2SDC7E2SL.LB2DBS.7SC2QVC3Q3DC2BL.22/.21LI2QDBE2B3DVB2L.5LBD2S4L2C13S3D2BVL.6SC2BVC3B2DC2EBS.22/.21LICBD2E2B3D2B2L.4LDS3BE8C12IEQSDL.5LC2QVBC2EB2SC2EBS.22/.20LC3BD2E2BDBD2B2DS.3LSE14C9EQDS4L.3LDCQBDE2CEB2DC2EBS.22/.20LCICBD2E2BDB2D2BDS2L2VEC3E7C8E3CBQ2E3DS3.2LB2QDVE2CQ2D2C2E2S.22/.20SCIE2BDB3DB2D5QE2C34VSDB2D2EBE2Q2D2CE2B2L.21/.20LC2E2BDB3D2VD4E9C5XC24ED5VBQ3D3CE2B2L.21/.20LCE3QDB3D2S2QE8C7UC31BDBQVD2C2BEB2L.21/.19L2CEQEQVDBD3QE11C2E2C36D2VDBC2B3DS.21/.19LCE2VEQVS2VE6C8E2C26E3C12DQCB4DS.21/.19LIE2DB2VDE6C29XC24VQB3D2S.21/.19LE3BD2SQE4C31UXC23SB4D3L.20/.19LE4BDLSC8B3QC5E2C41SDB3D3L.20/.19LE3B2DLSVI4QBHW5HC4E4C17E5C2QHW2HVC6ED3B2D4L.20/.19LE3B2DSDE2D3HW2A4WQC9BVHW2QB5C4QEC4B2WN4WH2I2CD5B2D4L.20/.19LE2QB2VSVE2D3NU2K3MWC8EBWNM2NW7B2C9WXZUZKNWHBQD5B2D4L.20/.19LE2B3VSVE2VBbKF3UNC11BWMK2Z6KNWC11WMU2ZKMHB3D4B2D4L.20/.19LE2B4SBE2B2DKAU2HECI3CV2C7NKUZ3U2KNCQC10IHMU2ZKHbB2D5BD4L.20/.19LE2BEB2DE3BVHUA2UbE4BD3I2C6WK2FKUAWC8ICD5bMUAZb2B2D4VBDBD2L.20/.18LE3BEB2DE3BDWUA3HE4BD3E2I3CD2bF5AbVI6D9NAKZWbB2D3SD2B2D3L.19/.18LE2B2EB2DE3BDWKA3HE4BD2E5B2D3ZF3KWbV2E5D9NA2KNbB2D3SD2B2D4L.18/.18LEQB3D3E3BDWZUA2HE4BVDE5B2D3NFZFKWVD2E5B3D4BDNA2UKHB2D4LDB2D4L.18/.14VT2VSQB4D2E3B2bWZFA2HE4B2DE5B3D2NUZK2WD3E5B3D4BDbFA2UbB2D4LD7L.18/.14VJY2TVB2D3BE3B2bNZ2ANHE4B2DE6B2D2NKZ2FWD3E5B3D4BDbFA2FbB3D3LSDBD4L.18/.14VaJIaVBDJTVBE3BDWA2UAWbE4B3E6B2D2bKA2FbDVBE6B2D4BDbFA2UbB3D3S2BD3BDL.18/.14Va2Ja2DTJPVBQEBVWMU2A2WE5B2E7B2VD2A3FbQ2BE6B2D4BDbUA2UbDB3D5E3D2L.18/.15TP2YP2VaPDBQEVHMKFZAWVE5B2E7B2D3A2KUbQ2BE6B3D3B2DA2GAbD2B2D4E5DL.18/.16TP2YaVaPDBQBHMF2KAWVE5B3E7B3DbA3ZbQ2BE6B3D3B2VA2GAHD5Q4CE3VL.18/.17P3aP2TB2EbWKFZ2NHBE5B2E8B3DbA2ZAbQ2VE7B2D2VB2DA2FAQBQ2EQE2C5BDL.18/.16DJYT2PTVBE2bMUZFAWbBE4B3E8B3DbUZKAbBQVE7B2D2B3DA2UAHCEC9V2SL.3VT3.11/.16DVTPBV2E4bAUZ2MWB3E2B4E8B3DbKFZUbQ2VBE6B2D3BDWA4bBEC6EV2B2SL.2BYJ2T.11/.15LC2VDV2E4QbAUAKMHB8VE8B3DHKZAFbQ3BE6B2D3BDMZKAMbBE2BECE2VDB3SL.BaYJaT.11/.14LEC3EBE3BQVbZAFZWC5B4DVDE3VD4VDbKZAFbQ3BE2BE3B2ED2bMAFA2bDB4E4VDB3DLTa2Ja2T.11/.14LIC5V4BVbKZUZHVI2C7Q2VE2B5D2bKA2FbQ3B2EBE3BE2DVWAFZMHD2B4E5D2B2DVa2YP2TR.11/.14LEI2C5BEBVbA3UHB3IC8Q2BC6QHK2AUb2B4E2BE5bHZ2KAHD3B5E3BD2B2DTaYP2TR.12/.14LE2I2C5ECBbA3UHB3QI4C12VDbFUAKH2B4E2BE5bHZFA2bD3B5E3B2DB2DPaP2TC.13/.14LE4I5CVDXZA2UbB3E3IEI3C4I3ED4FUA2MHB5EBE4QbHAFA2bD3B5E3B2DB2DP3TPT2.12/.14LE3BCI3ED3ZAKAZbB3E3B2E3I5ED6FUZAMHB5EBE4BbHAZFAHD4B4E3B3DB2DPTPaJ2V.11/.14LE3BE3D5AUAUAHB2E4B2E6IBD6bWKZAKHB5E2VBEB2b2MZ3MbD4B3E3B2D2B2D2P4TR.11/.14LE3B2E2D5AUAUAHB2E4BVE6IBD7WKUAKHbB4E2DB5DHKZUKHD4B4E2B2D3BD2T4R.12/.14LE3B2E2D5MKFKAHVBE4V2E6IBD4BD2WZ2FZAHB3VE2DB5EBNZ2AFSD4B2E3B2D3BD2SR.15/.14LE3B2E2D4QWAZFAMHBE4VE8BD3BD3HZ2FZ2HV2D4B5C3HKA2UbDVE2B3E2B2D7LS.14/.14LE3B2E2D3C3NAK2ZMHE4VE6CB2D3BD3HZAKUZHC13VDMA2UNbVE3DBE2B2D7SQS.13/.14LE2B3E2D2IC4WKUZAHQE2BE7CB3D2BD3bKA2KAHC11VD3MA2UMHDQE3VQ2EVD8E2S.12/.13LEQEB2VQED2EI3EBWU2A2HE2BE8B3D2B2D3A3KNWVB2I2C3ICD5HKAZAHVB2E3DBE2D8E3S.11/.13SEQEB2D2BD2E3B3HMUA2HE12B2D2B2D3ZAK2WQBEQB2I3ED6HAUZ2HVB3E2DB2ED7E4S.11/.13LE3BED2BD2E3B3bMA3HE12B3DB2D2bZ2FAWBE3B4E2D6HAFAZMbB5DB3D6QE5L.10/.12LQE5D2BD2E3B3bMUA2bE9BE2B3D2BD2MAFZNHE4B4E2D6HA2FAZHD3B2D9QE6S.10/.12SBE4B2D3VE3B3WKA3bE3T3E3BEB4D3bMAUZAHBE2CEB4E2D6bNA3UANHD9BE8DS.10/.12SQE4B2D3QE3B3MUAZWHE3TJaTE3B5D2bWA4WHVE4B4E3D6HMZ2F2ZFA2W3H3E5C3VD2S.10/.10L2BE4B3D2VE4B2bKUAUH2E3TJaYTE2B4D3QMAFA2HbVE4B4E3D5VHbWNMZU2KAZ4NHBC5B2D3L.10/.9LECBE4B2D3BE4B2bFZ2UHBE3TJaJPTEB2DBD2QEWA4MbVBE3B4E3D4BE2C2BW3NK2F2ZUF2WC4B3D3L.10/.8LC3BQE3B2D2B2E4B2bFZ2MHE4TJ2CPTEBVDVD2E3HA4NbBE3B5E2D3QC9EHW2ZF4UbD2B4D4L.9/.8LIC4QE2B2D2B2E4B2bKAZNHE4TP2YPT3JVD2BE3DHA2FZNHE3B4VQ3BC15WF2A2UbD2B4D4S.9/.8LI2C4QD5B4E2BVbAKZNHE5TPYP2TJ2PD2B2E2D2WAZKZNbE3B3EC7IC10VbNUA3bD2B4D4S.9/.8SE2IC5ED4B6bHAUAWHE2T4P2aPTaP2TVB3D4NAFZ2WDQE5B2I3C3I3CI3CED3WZKA2bD3B3D4S.9/.7SE4IC9B4VbHMZFAH2EBTJ2PVPaPTa2TD2B2QD4bMAFKAH2VE4B2EI6ED5B2D3WA2KAbD3B4D2SL2.8/.7LE5I2C9b3MAKZ3HbV3Ya3TP2TP2DB3DVQ2D3bMAGA2MWVE3B2E6CD6B2D3WA4bD3B4D2LDSL.7/.7LE4B2VI2CI2C3H2NMFZFUAMHQ3EVa2P3TP2TVBQ2C6BSWNZ2A3WHQEB2E6CD4BDB2D3WA4bD3B4VDLDSL.7/.7LE4B2D2QEI3CWXAUZFUZNW2EC2QEQV2PTVPTV2C11EDb2MK3Z2NWQBE6VD4BDB2D3WA4bD4B4SLD2L2.6/.5LS2E4B2D2B4DMF2UFKMW2C8Q3V2QB2C7I2C3Q3C3WHMKFZAWVE6D5BDB2D3WUAUAbD4B4SD4S.6/.5SCB2E2B3D2B3D2NUF2UNW2C10Q5C7I2E2IQ5C5VNZU2ZWbE5D5BD6WUAFAbD4B3D2B2D3L.5/.4LC3VE2B2D2B4D2MFZUAHCI3C9QEC5I3BE5I5QC6HAFUMHE5D4B2D6WFAFZMbD3B2D3B2D3S.5/.3LEIC3B3D3VQB2VDMFA2ZbB2QCI6C11B2QE9I2BEC4VHZFMHE4D5B3D6KUA2ZHD4B2D2B3D3L.4/.3SEIC4BD3BQEB2D2MKA2UbB3E2I2V2QCI4V2C3BVBQE4BE5DV2C3EBbMKMHVQ3D6B3DBD3NKA2FWD4B2D3B3D2L.4/.3LE2I3B2D2BE3B3DMKA2UbB3E3V2E5CD4V3EV2E4BE5DV6BbMKZHDB3D6B3DBE2DbZA2KMbD3B3D3B3D2L.3/.2LQE2Q2EB2D2BE3B3DMA2KUbB3E3V2E5CD5E3CQBE2BE5BVBQEV4SMFKWD2B3D5B4DB3DHKAKMbD3B3D3B3D2S.3/.2LE4B4D2E4B3bMA3UbB2E4V2E5CD4E3C2EQV3DBE3BE4V4SMK2WbDB4D4B4DB3DbUAFKHD4B2D4B3D2L.2/.2LE3B3D4QE2B4bFA2ZNbB2E4VE6BD3VE2C3EQVSL3V2B2E4V2E2DKFZHD2B5D4B3D2B3bUAZUND4B3D3VB2D2S.2/.LE4B3D3QCE2B3VWGAFAWB3E4VE7D3QE3C2QBSL6S2VE2B2E4bUZWbDB5D4B3D3B2DXZ2KMD5B2D4B2D3LO/LE4B3D4EC2B4bMFAFAHB2QCE2VBE5VEDI2BE4V2DL10SB2E5DMUNbD2B5D3B4D2B2DXFAKMD5B2D5V2D2LO/LE4QB2D3BE3B4bAFA2KHB2QCE2V2E5D2I3B2VEV2SL13QE5DMUAWD2B5D4B3D2B2bMKZFMbD5BD9LO/E5B2D4QE2QB3QXAZA2ZHB2ECE2VE6V2IC3VQV2SL14SE3VB2DbKZHD2B4D5B2D4bMZAZAbDUbD11O.2/E4B3D4E3B5bA2UAUHBE5VCE4V3C3EBVHSL16SE3B2DbWUND3B3D5B2D3BbMUAZFbD9V.7/E2V4D4QE2B3XV2bA2KAUHBE5BCQE2V4EC2QBVWL18QE2BV3HKMWD2B4D5B2D3bMUAZFHXD5S3.8/.6O2D2E3B4FbHAUA2UHQE4Q2E3QV2QVE2BQV2WL6S6L6SE3VE2VHKWD3B3D2BD3BD3HMUAZFWN9H.7/.8ODQ2B3QVDVMU2A2UbQE4VE5VEC2V3QBWSL4S11L4E6QVHWD4B3DBD4XD2HU2AUZUFA7N2W.6/.10SbSH3MHbU2Z2UKHFQE2VDE4V2C4VD2W2L3S4H6bSb2SL2VEVE3QVS3D3B3D8bF2ZKF3A3UA5NW2.5/.9HN2WM3UMKF2ZUF2KWE3QDE3BDE5VD2SWL2S2H12b2L3BVE2Q2VSGSD3S2BDSLD4WUKF3ZUA3UA3KA2MW.6/.8W2M2Z2A2FUA2F6QE3QDE3BDE4BVE2BL2S2bH3W7H3b2L2EV2Q3SGOLD3SRSDSGS3WA3Z3A3UA4KA2NWR.6/.7W2M3ZUAUAU2A3UKFAZKWB2VBD4E3QBE3BDLbH2W12H3SVE2DQ2BGRHLD2SGRbRG2RG2HA3U3KA2ZUZ3AMNW.8/.7OWNMZ3FA11KZ2MW2VC4DEQB2E3B2SHW3NX9N3HLE3V2QSR2GRLSGRWG2RGbHRGbA11ZNWHR.9/.9WNMA4U2A2U4AUFA2M2HC6V2B2E3B2SHN2X12MNWLE3VDSG8XSRObQGVbRGHW2N3A4N2WR.11/.11W3MA13NWbQI2C5DV2QE2B2SWNX2.10X2M2LE2BVSR2G2RGR3bR2bObRGObRS.4W5R.14/.14W2MA8MNW2RDE3I3V2DSV2EB2DOXR.15XHVB2DSHRGWLbGRHObHGbObGb2Rb.24/.16W10R.3DE4VDVD2S3DB2O.20OS3G3RL2SGR2bObOGbDGbRb.25/.30DQE2BD5O.27RbG6RGR3bO2bGb2Rb.27/.32QEBD4O.28bG2b2G3R2X2bO3bRbObO.27/.68bG2QG2R3WbDO.2ObRO.30/.68bG3RHGbSbO3.36/.69bSbGb2O3.39/.70O2HO.43/.71O3.43",
+      lava: [[50, 27], [63, 31], [34, 35], [35, 35], [77, 35], [34, 36], [35, 36], [36, 36], [37, 36], [77, 36], [78, 36], [35, 37], [36, 37], [55, 37], [59, 37], [60, 37], [78, 37], [79, 37], [33, 38], [36, 38], [57, 38], [59, 38], [79, 38], [33, 39], [55, 39], [56, 39], [57, 39], [58, 39], [59, 39], [56, 40], [57, 40], [58, 40], [34, 41], [56, 41], [58, 41], [81, 41], [34, 42], [56, 42], [79, 42], [82, 42], [59, 43], [79, 43], [82, 43], [34, 44], [59, 44], [79, 44], [82, 44], [32, 45], [33, 45], [59, 45], [79, 45], [82, 45], [32, 46], [59, 46], [30, 47], [31, 47], [30, 48], [81, 48], [29, 49], [31, 49], [56, 49], [81, 49], [29, 50], [57, 50], [59, 50], [29, 51], [59, 51], [30, 52], [59, 52], [79, 52], [30, 53], [59, 53], [78, 53], [31, 54], [59, 54], [31, 55], [56, 55], [57, 55], [77, 55], [31, 56], [56, 56], [57, 56], [77, 56], [56, 57], [57, 57], [78, 57], [28, 58], [30, 58], [28, 59], [30, 59], [58, 59], [79, 59], [29, 60], [59, 60], [81, 60], [30, 61], [59, 61], [81, 61], [60, 62], [81, 62], [31, 63], [81, 63], [31, 64], [32, 64], [32, 65], [80, 65], [59, 66], [80, 66], [32, 67], [58, 67], [81, 67], [57, 68], [83, 68], [31, 69], [83, 69], [84, 69], [86, 69], [31, 70], [33, 70], [56, 70], [85, 70], [86, 70], [30, 71], [33, 71], [89, 71], [90, 71], [92, 71], [93, 71], [94, 71], [30, 72], [91, 72], [92, 72], [93, 72], [94, 72], [95, 72], [59, 73], [91, 73], [92, 73], [95, 73], [92, 74], [31, 75], [60, 75], [31, 76], [61, 76], [27, 78], [29, 78], [30, 78], [25, 79], [27, 79], [28, 79], [22, 80], [23, 80], [24, 80], [25, 80], [68, 80], [92, 80], [94, 80], [22, 81], [23, 81], [24, 81], [25, 81], [70, 81], [92, 81], [94, 81], [22, 82], [70, 82], [71, 82], [92, 82], [94, 82], [22, 83], [71, 83], [93, 83], [25, 84], [96, 84], [25, 85], [25, 86], [71, 86], [25, 87], [94, 87], [96, 87], [21, 88], [71, 88], [94, 88], [97, 88], [23, 89], [71, 89], [21, 90], [23, 90], [72, 90], [95, 90], [21, 91], [72, 91], [97, 91], [101, 92], [22, 93], [24, 93], [74, 93], [98, 93], [24, 94], [95, 94], [98, 94], [17, 95], [21, 95], [24, 95], [95, 95], [98, 95], [20, 96], [21, 96], [24, 96], [94, 96], [95, 96], [97, 96], [99, 96], [100, 96], [19, 97], [20, 97], [23, 97], [93, 97], [94, 97], [97, 97], [98, 97], [99, 97], [103, 97], [16, 98], [19, 98], [20, 98], [22, 98], [23, 98], [24, 98], [92, 98], [94, 98], [95, 98], [96, 98], [98, 98], [102, 98], [16, 99], [17, 99], [20, 99], [21, 99], [22, 99], [23, 99], [24, 99], [25, 99], [100, 99], [13, 100], [15, 100], [17, 100], [18, 100], [22, 100], [24, 100], [94, 100], [95, 100], [96, 100], [101, 100], [14, 101], [16, 102], [17, 102], [20, 102], [21, 102], [22, 102], [23, 102], [26, 102]] },
   };
 
-  // Перепонка крыла: плечо S, запястье Wr, кончики пальцев tips (с «зубчиками» между ними)
-  function wing(g, S, Wr, tips, pal, far) {
-    const pts = [S, Wr, tips[0]];
-    for (let i = 1; i < tips.length; i++) {
-      const a = tips[i - 1];
-      const b = tips[i];
-      const mx = (a[0] + b[0]) / 2 + (S[0] - (a[0] + b[0]) / 2) * 0.22;
-      const my = (a[1] + b[1]) / 2 + (S[1] - (a[1] + b[1]) / 2) * 0.22;
-      pts.push([mx, my], b);
-    }
-    const col = far ? { base: pal.wing.lo, hi: pal.wing.base, lo: pal.wing.lo, edge: pal.wing.edge } : pal.wing;
-    part(g, pts, col);
-    const bone = far ? pal.wing.edge : pal.bone;
-    line(g, S[0], S[1], Wr[0], Wr[1], bone, 2);
-    tips.forEach((t) => line(g, Wr[0], Wr[1], t[0], t[1], bone, 1));
-    g.rect(Math.round(Wr[0]) - 1, Math.round(Wr[1]) - 2, 3, 3, pal.horn); // коготь на «локте»
-}
-
-  // Голова грозного дракона: рога, прищуренный глаз, оскал с зубами.
-  // (hx, hy) — верхний левый угол головы, jaw — на сколько опущена нижняя челюсть
-  function head(g, hx, hy, pal, jaw) {
-    const T = (pts) => pts.map(([x, y]) => [x + hx, y + hy]);
-    // рога сзади
-    part(g, T([[4, 3], [-6, -1], [-12, -7], [-4, -3], [6, -1]]), { base: pal.horn, hi: '#ffffff', lo: pal.hornLo, edge: pal.body.edge });
-    part(g, T([[2, 6], [-8, 5], [-15, 3], [-6, 2], [4, 3]]), { base: pal.hornLo, hi: pal.horn, lo: pal.hornLo, edge: pal.body.edge });
-    // нижняя челюсть
-    part(g, T([[7, 12 + jaw], [19, 12 + jaw], [25, 13 + jaw], [26, 15 + jaw], [18, 17 + jaw], [8, 17 + jaw]]), pal.body);
-    // пасть
-    g.rect(hx + 9, hy + 10, 17, 3 + jaw, '#2a0509');
-    if (jaw > 0) g.rect(hx + 12, hy + 12 + Math.min(jaw, 2), 11, 1, '#ff5a3c'); // язык
-    // верхняя часть головы и морда
-    part(g, T([[0, 6], [6, 0], [17, 0], [25, 5], [27, 9], [20, 10], [10, 11], [2, 11]]), pal.body);
-    // зубы
-    [11, 15, 19, 23].forEach((x, i) => g.rect(hx + x, hy + 10, 2, 2 + (i % 2), '#ffffff'));
-    [13, 17, 21].forEach((x) => g.rect(hx + x, hy + 11 + jaw, 2, 2, '#f4efe0'));
-    // нос и ноздря
-    g.rect(hx + 24, hy + 6, 2, 2, pal.body.edge);
-    // глаз: жёлтый, а над ним тёмная сердитая бровь, сползающая к носу
-    g.rect(hx + 11, hy + 4, 4, 3, pal.eye);
-    g.rect(hx + 13, hy + 5, 2, 2, '#1a0306');
-    line(g, hx + 8, hy + 2, hx + 16, hy + 5, pal.body.edge, 2);
-    g.rect(hx + 17, hy + 1, 2, 2, pal.body.lo);
-    g.rect(hx + 20, hy + 2, 3, 1, pal.body.hi);
-}
-
-  // Шипы вдоль спины: список [x, y]
-  function spikes(g, list, pal, s = 1) {
-    list.forEach(([x, y]) => {
-      g.rect(x, y, 2 * s, 3 * s, pal.spike);
-      g.rect(x, y, 1 * s, 3 * s, '#fff3c0');
-      g.rect(x, y + 3 * s, 2 * s, 1, pal.body.edge);
+  function decodeArt(pal, rle, w, h) {
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const c = cv.getContext('2d');
+    rle.split('/').forEach((row, y) => {
+      let x = 0;
+      const re = /(.)(\d*)/g;
+      let mt;
+      while ((mt = re.exec(row))) {
+        const n = mt[2] ? parseInt(mt[2], 10) : 1;
+        if (mt[1] !== '.') {
+          c.fillStyle = pal[mt[1].charCodeAt(0) - (mt[1] <= 'Z' ? 65 : 71)];
+          c.fillRect(x, y, n, 1);
+        }
+        x += n;
+      }
     });
-}
+    return cv;
+  }
 
-  function claws(g, list, pal) {
-    list.forEach(([x, y]) => {
-      g.rect(x, y, 1, 3, pal.claw);
-      g.rect(x, y + 3, 1, 1, pal.body.edge);
-    });
-}
-
-  // ----- Дракон сидит на вершине. wingPose: 0 крылья подняты, 1 раскрыты шире. jaw: 0 пасть чуть приоткрыта, 3 рычит.
+  // Дракон сидит на вершине. Кадр 0 — рот закрыт, 3 (рычит) — рот открыт. Поза крыльев одна.
   function drawPerched(lvl, wingPose = 0, jaw = 1) {
-    const pal = PALS[lvl] || PALS[1];
-    const g = makeGrid(88, 74);
-    const dx = 6;
-    const dy = 10;
-    const T = (pts) => pts.map(([x, y]) => [x + dx, y + dy]);
-    // дальнее крыло
-    if (wingPose === 0) wing(g, [dx + 40, dy + 32], [dx + 40, dy + 4], T([[26, 2], [28, 16], [34, 28], [40, 32]]).map((p) => [p[0] - 6, p[1]]), pal, true);
-    else wing(g, [dx + 40, dy + 32], [dx + 46, dy - 2], T([[30, -2], [31, 14], [37, 28], [42, 32]]).map((p) => [p[0] - 6, p[1]]), pal, true);
-    // хвост (сзади на скале, кончик шипом)
-    part(g, T([[26, 46], [18, 49], [10, 54], [6, 58], [4, 62], [9, 62], [13, 60], [19, 58], [27, 57]]), pal.body);
-    part(g, T([[4, 59], [0, 56], [-1, 63], [6, 63]]), { base: pal.horn, hi: '#ffffff', lo: pal.hornLo, edge: pal.body.edge });
-    // задняя лапа
-    part(g, T([[22, 44], [33, 42], [37, 52], [36, 60], [22, 60], [20, 53]]), pal.body);
-    part(g, T([[19, 58], [38, 58], [40, 62], [17, 62]]), pal.body);
-    claws(g, [[dx + 17, dy + 62], [dx + 21, dy + 62], [dx + 25, dy + 62]], pal);
-    // туловище и светлое брюхо
-    part(g, T([[25, 36], [34, 30], [46, 30], [55, 35], [57, 44], [53, 54], [43, 59], [30, 59], [23, 52], [21, 43]]), pal.body);
-    part(g, T([[47, 36], [54, 40], [53, 50], [46, 57], [41, 58], [45, 48]]), pal.belly);
-    [[44, 42], [45, 47], [43, 52]].forEach(([x, y]) => g.rect(dx + x, dy + y, 8, 1, pal.belly.lo));
-    // шея, плавно поднимается вперёд
-    part(g, T([[43, 36], [48, 27], [50, 18], [50, 11], [59, 9], [60, 18], [59, 28], [58, 38], [54, 46]]), pal.body);
-    part(g, T([[55, 22], [59, 20], [59, 30], [57, 38], [54, 40]]), pal.belly);
-    // передняя лапа
-    part(g, T([[45, 45], [54, 45], [56, 54], [58, 60], [47, 60], [45, 53]]), pal.body);
-    part(g, T([[45, 58], [60, 58], [62, 62], [44, 62]]), pal.body);
-    claws(g, [[dx + 46, dy + 62], [dx + 50, dy + 62], [dx + 54, dy + 62], [dx + 58, dy + 62]], pal);
-    // ближнее крыло (большое, поднято над спиной)
-    if (wingPose === 0) wing(g, [dx + 36, dy + 36], [dx + 24, dy + 6], T([[4, 10], [4, 26], [12, 38], [24, 44]]), pal, false);
-    else wing(g, [dx + 36, dy + 36], [dx + 20, dy - 2], T([[-4, 2], [-2, 22], [8, 38], [22, 46]]), pal, false);
-    // шипы на спине и шее
-    spikes(g, [[dx + 33, dy + 25], [dx + 40, dy + 25], [dx + 47, dy + 28], [dx + 47, dy + 18], [dx + 50, dy + 10], [dx + 28, dy + 32], [dx + 22, dy + 40]], pal);
-    head(g, dx + 48, dy + 3, pal, jaw);
-    return g.toCanvas();
-}
+    const cv = decodeArt(ART.dragonPal, ART.frames[jaw >= 3 ? 'p1' : 'p0'], ART.pw, ART.ph);
+    cv.mouth = ART.mouthP;
+    cv.feet = ART.feet;
+    return cv;
+  }
 
-  // ----- Дракон летит (смотрит вправо). phase 0 крылья вверх, 1 середина, 2 вниз
+  // Дракон летит (смотрит вправо). phase 0 крылья вверх, 1 середина, 2 вниз. jaw: 1 рот закрыт, 2 пойман (довольный), 3 дышит огнём.
   function drawFlying(lvl, phase = 0, jaw = 1) {
-    const pal = PALS[lvl] || PALS[1];
-    const g = makeGrid(104, 90);
-    const dx = 2;
-    const dy = 20;
-    const T = (pts) => pts.map(([x, y]) => [x + dx, y + dy]);
-    const wings = {
-      0: { Wr: [34, -14], tips: [[10, -18], [14, -4], [24, 6], [38, 8]], far: { Wr: [42, -12], tips: [[24, -16], [28, -2], [36, 6], [44, 8]] } },
-      1: { Wr: [28, 8], tips: [[2, 4], [4, 18], [16, 26], [34, 24]], far: { Wr: [36, 6], tips: [[18, 0], [20, 14], [30, 22], [42, 24]] } },
-      2: { Wr: [26, 38], tips: [[0, 52], [10, 64], [26, 62], [42, 44]], far: { Wr: [36, 36], tips: [[16, 52], [28, 56], [40, 50], [48, 36]] } },
-    }[phase];
-    const S = [dx + 46, dy + 18];
-    wing(g, [S[0] + 4, S[1] - 2], [dx + wings.far.Wr[0] + 6, dy + wings.far.Wr[1]], T(wings.far.tips).map((p) => [p[0] + 6, p[1]]), pal, true);
-    // хвост
-    part(g, T([[34, 24], [22, 26], [12, 30], [4, 28], [0, 22], [-1, 31], [6, 36], [18, 36], [30, 33]]), pal.body);
-    part(g, T([[2, 26], [-2, 20], [0, 31], [-1, 33], [6, 30]]), { base: pal.horn, hi: '#ffffff', lo: pal.hornLo, edge: pal.body.edge, noEdge: false });
-    // задняя лапа поджата
-    part(g, T([[36, 32], [44, 32], [46, 40], [42, 42], [36, 38]]), pal.body);
-    claws(g, [[dx + 39, dy + 41], [dx + 42, dy + 42], [dx + 45, dy + 41]], pal);
-    // туловище
-    part(g, T([[30, 22], [38, 16], [52, 16], [62, 20], [64, 28], [58, 34], [46, 36], [34, 34], [28, 28]]), pal.body);
-    part(g, T([[44, 30], [56, 29], [62, 26], [60, 33], [50, 36], [42, 35]]), pal.belly);
-    // шея вперёд и вверх
-    part(g, T([[56, 24], [60, 14], [66, 6], [74, 3], [78, 8], [72, 16], [66, 26], [60, 32]]), pal.body);
-    // передняя лапа вытянута вперёд
-    part(g, T([[52, 30], [60, 30], [68, 36], [66, 39], [56, 36]]), pal.body);
-    claws(g, [[dx + 67, dy + 38], [dx + 69, dy + 37], [dx + 70, dy + 35]], pal);
-    // ближнее крыло
-    wing(g, S, [dx + wings.Wr[0], dy + wings.Wr[1]], T(wings.tips), pal, false);
-    spikes(g, [[dx + 36, dy + 12], [dx + 43, dy + 12], [dx + 50, dy + 13], [dx + 58, dy + 14], [dx + 66, dy + 5], [dx + 18, dy + 21], [dx + 10, dy + 24]], pal);
-    head(g, dx + 72, dy - 7, pal, jaw);
-    return g.toCanvas();
-}
+    const key = jaw >= 3 ? 'fire' : jaw === 2 ? 'caught' : 'f' + Math.max(0, Math.min(2, phase));
+    const cv = decodeArt(ART.dragonPal, ART.frames[key], ART.fw, ART.fh);
+    cv.mouth = ART.mouthFire;
+    return cv;
+  }
 
-  // ======================= ГОРА =======================
-  // cw x ch — размер в «пикселях» рисунка. Массивная скала: широкое плато с каменной короной, отвесные грани
-  // с яркой подсветкой, лавовые реки, кристаллы и осыпь у подножия.
-  // Возвращает холст, точку площадки perch (где сидит дракон) и трещины с лавой (для мерцания).
-  function drawMountain(cw, ch, seed = 7) {
-    const g = makeGrid(cw, ch);
-    const rnd = mulberry(seed);
-    const T0 = Math.max(17, Math.round(ch * 0.22));      // высота плато сверху (место под зубцы)
-    const px0 = Math.round(cw * 0.14);                    // левый край плато
-    const px1 = Math.round(cw * 0.7);                     // правый край плато
-    const top = new Array(cw);
-    for (let x = 0; x < cw; x++) {
-      let d;
-      if (x >= px0 && x <= px1) d = 0;
-      else if (x < px0) d = 0.97 * (1 - Math.pow(1 - (px0 - x) / Math.max(1, px0), 2.6)); // левая стена: отвесная, потом осыпь
-      else {
-        const v = (x - px1) / Math.max(1, cw - 1 - px1);
-        const s = 0.97 * (1 - Math.pow(1 - v, 2));
-        d = 0.45 * s + 0.55 * (Math.round(s * 5) / 5);   // правый склон уступами
-      }
-      top[x] = Math.round(T0 + (ch - T0) * d) + (x >= px0 && x <= px1 && rnd() < 0.1 ? 1 : 0);
-    }
-    // каменная корона: зубцы по краям плато
-    const spire = (cx, wBase, hgt) => {
-      for (let k = -wBase; k <= wBase; k++) {
-        const x = cx + k;
-        if (x < 0 || x >= cw) continue;
-        top[x] = Math.min(top[x], Math.round(T0 - hgt * (1 - Math.abs(k) / (wBase + 0.5)) + (rnd() < 0.3 ? 1 : 0)));
-      }
-    };
-    spire(px0 + 2, 4, 15);
-    spire(px0 + 11, 3, 8);
-    spire(px1 - 3, 5, 13);
-    spire(px1 - 13, 3, 7);
-    // лавовые реки: с края плато вниз по передней стене
+  // Гора: рисунок вписывается в холст cw x ch (без искажений, по центру, стоит на земле).
+  // Возвращает холст, точку площадки perch (где сидит дракон) и пиксели лавы (для мерцания).
+  let _mtnArt = null;
+  function drawMountain(cw, ch) {
+    const A = ART.mountain;
+    if (!_mtnArt) _mtnArt = decodeArt(A.pal, A.data, A.w, A.h);
+    const s = Math.min(cw / A.w, ch / A.h);
+    const dw = Math.max(1, Math.round(A.w * s));
+    const dh = Math.max(1, Math.round(A.h * s));
+    const ox = Math.round((cw - dw) / 2);
+    const oy = ch - dh;
+    const cv = document.createElement('canvas');
+    cv.width = cw;
+    cv.height = ch;
+    const c = cv.getContext('2d');
+    c.imageSmoothingEnabled = s < 0.6; // почти всегда чётко по пикселям; мягко только при сильном уменьшении
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(_mtnArt, ox, oy, dw, dh);
+    const seen = new Set();
     const cracks = [];
-    for (let k = 0; k < 3; k++) {
-      let x = Math.round(px0 + (px1 - px0) * (0.18 + 0.32 * k) + (rnd() - 0.5) * 3);
-      let y = top[Math.max(0, Math.min(cw - 1, x))] + 3;
-      const len = Math.round((ch - T0) * (0.45 + rnd() * 0.3));
-      for (let i = 0; i < len; i++) {
-        cracks.push([x, y]);
-        y += 1;
-        if (rnd() < 0.5) x += rnd() < 0.5 ? 1 : -1;
-      }
-    }
-    const crackSet = new Set(cracks.map(([x, y]) => `${x},${y}`));
-    const near = (x, y) => {
-      for (let a = -2; a <= 2; a++) for (let b = -1; b <= 1; b++) if (crackSet.has(`${x + a},${y + b}`)) return true;
-      return false;
-    };
-    // яркая палитра: глубокий фиолетовый -> сиреневый -> почти белый
-    const pal = ['#1b1240', '#2c1c66', '#43299b', '#6a46d6', '#8e69f2', '#b99cff', '#e4d6ff'];
-    // грани: колонны разной яркости
-    const facetW = Math.max(5, Math.round(cw / 16));
-    const facet = [];
-    for (let i = 0; i < Math.ceil(cw / facetW) + 2; i++) facet.push(i % 2 ? 1 : (rnd() < 0.5 ? 0 : -1));
-    for (let x = 0; x < cw; x++) {
-      for (let y = top[x]; y < ch; y++) {
-        const depth = y - top[x];
-        let ti;
-        if (x < px0 + 1) ti = 4;                 // левая стена на свету
-        else if (x <= px1) ti = 3;               // передняя грань
-        else ti = 2;                             // правый склон в тени
-        ti += facet[Math.floor((x + y * 0.12) / facetW)] || 0;
-        if (x < px0 + 1 && x >= 0) ti += (x % 3 === 0 ? 1 : 0);
-        // пласты породы: тёмные линии через равные промежутки
-        if (depth > 6 && Math.round(y + Math.sin(x / 9) * 1.5) % 9 === 0) ti -= 1; // тонкие линии пластов
-        // верхняя кромка и плато светлые
-        if (depth < 1) ti = 6;
-        else if (depth < 3) ti = Math.max(ti, 5);
-        const sp = rnd();
-        if (sp < 0.025) ti -= 1;
-        else if (sp > 0.975) ti += 1;
-        if (y > ch - 7) ti -= 1;
-        ti = Math.max(0, Math.min(6, ti));
-        let col = pal[ti];
-        if (near(x, y) && !crackSet.has(`${x},${y}`)) col = ti > 3 ? '#e07a9a' : '#8f3366'; // тёплый отсвет лавы
-        g.set(x, y, col);
-      }
-    }
-    // тёмный контур по верху
-    for (let x = 0; x < cw; x++) {
-      g.set(x, top[x] - 1, '#120a2c');
-      if (x > 0 && top[x] - top[x - 1] > 1) for (let y = top[x - 1]; y < top[x]; y++) g.set(x - 1, y, '#120a2c');
-      if (x > 0 && top[x - 1] - top[x] > 1) for (let y = top[x]; y < top[x - 1]; y++) g.set(x, y, '#120a2c');
-    }
-    // лава в трещинах
-    cracks.forEach(([x, y], i) => {
-      if (y >= ch - 3) return;
-      g.set(x, y, i % 4 === 0 ? '#fff0a0' : '#ffa21f');
-      g.set(x + 1, y, '#e0471a');
-      g.set(x - 1, y, '#7a1f3a');
+    A.lava.forEach(([x, y]) => {
+      const cx = ox + Math.round(x * s);
+      const cy = oy + Math.round(y * s);
+      const k = cx + ',' + cy;
+      if (!seen.has(k)) { seen.add(k); cracks.push([cx, cy]); }
     });
-    // валуны на плато
-    const py = T0;
-    [[px0 + 14, 5], [px1 - 18, 4], [px1 - 8, 3]].forEach(([bx, s]) => {
-      g.rect(bx, py - s + 1, s + 3, s, '#7a5ae0');
-      g.rect(bx + 1, py - s, s + 1, 1, '#c9b6ff');
-      g.rect(bx, py - 1, s + 3, 1, '#2a1a5e');
-    });
-    // кристаллы: на краю плато и у подножия
-    const crystal = (cx, by, h) => {
-      part(g, [[cx - 2, by], [cx, by - h], [cx + 2, by]], { base: '#3fd0ff', hi: '#d6fbff', lo: '#1a7fc0', edge: '#0b2f5a' });
-      part(g, [[cx + 1, by], [cx + 3, by - Math.round(h * 0.7)], [cx + 5, by]], { base: '#7ffcff', hi: '#ffffff', lo: '#2aa6d8', edge: '#0b2f5a' });
-    };
-    crystal(px1 - 24, T0, 8);
-    crystal(Math.round(cw * 0.05) + 2, ch - 4, 9);
-    crystal(Math.round(cw * 0.93), ch - 4, 7);
-    // сосны на нижних склонах
-    const pine = (x, y) => {
-      g.rect(x, y - 3, 1, 3, '#4a2f18');
-      g.rect(x - 1, y - 5, 3, 2, '#1f6b3d');
-      g.rect(x - 2, y - 7, 5, 2, '#2a8a4a');
-      g.rect(x - 1, y - 9, 3, 2, '#2a8a4a');
-      g.rect(x, y - 11, 1, 2, '#46b36a');
-      g.rect(x - 2, y - 7, 1, 1, '#46b36a');
-    };
-    for (let i = 0; i < Math.round(cw / 16); i++) {
-      const x = Math.round(cw * (0.04 + rnd() * 0.92));
-      const y = Math.min(ch - 3, Math.max(top[x] + 10, Math.round(ch * (0.8 + rnd() * 0.15))));
-      if (y > top[x] + 8) pine(x, y);
-    }
-    // дымка у подножия
-    for (let y = ch - 14; y < ch - 3; y++) {
-      for (let x = 0; x < cw; x++) {
-        if (g.get(x, y) && (x + y) % 2 === 0 && rnd() < (y - (ch - 14)) / 18) g.set(x, y, '#8fa3d8');
-      }
-    }
-    // трава у подножия, кусты, камни
-    for (let x = 0; x < cw; x++) {
-      const gh = 3 + Math.round(rnd() * 2) + (x > cw * 0.78 ? Math.round((x - cw * 0.78) * 0.2) : 0);
-      for (let y = ch - gh; y < ch; y++) {
-        if (g.get(x, y) !== null || y >= top[x]) g.set(x, y, y === ch - gh ? '#8fd68a' : y < ch - 1 ? '#4cae4f' : '#3a8f45');
-      }
-    }
-    for (let i = 0; i < Math.round(cw / 16); i++) {
-      const x = Math.round(rnd() * (cw - 8)) + 2;
-      const y = ch - 4;
-      if (rnd() < 0.6) { g.rect(x, y - 4, 7, 4, '#3f9a45'); g.rect(x + 1, y - 5, 5, 2, '#58c05c'); g.set(x + 2, y - 3, '#e74c3c'); }
-      else { g.rect(x, y - 3, 6, 3, '#8a8f98'); g.rect(x + 1, y - 4, 4, 1, '#c9ced6'); }
-    }
-    // череп и кости у подножия
-    const sx = Math.round(cw * 0.8);
-    const sy = ch - 14;
-    g.rect(sx, sy, 6, 5, '#efe3c4'); g.rect(sx + 1, sy + 5, 4, 2, '#efe3c4');
-    g.rect(sx + 1, sy + 1, 1, 2, '#1b1530'); g.rect(sx + 4, sy + 1, 1, 2, '#1b1530'); g.set(sx + 3, sy + 3, '#1b1530');
-    g.rect(sx - 4, sy + 6, 5, 1, '#efe3c4'); g.rect(sx + 7, sy + 7, 4, 1, '#efe3c4');
-    const px = Math.round(px0 + (px1 - px0) * 0.5); // дракон ближе к середине горы
-    const perch = { x: px, y: top[px] };
-    return { canvas: g.toCanvas(), perch, top, cracks: cracks.filter(([, y]) => y < ch - 3) };
-}
+    return { canvas: cv, perch: { x: ox + Math.round(A.perch[0] * s), y: oy + Math.round(A.perch[1] * s) }, cracks };
+  }
 
   // ======================= ЗНАЧКИ МАГАЗИНА =======================
   const GLYPH_Q = [
@@ -4997,7 +4760,7 @@ function installSecrets(PF) {
     const my = S - MH;
     c.drawImage(m.canvas, 0, my);
     const p = drawPerched(lvl, 0, 1);
-    const dk = 0.4;
+    const dk = 0.8;
     const w = Math.round(p.width * dk);
     const h = Math.round(p.height * dk);
     c.drawImage(p, Math.round(m.perch.x - w * 0.5), my + m.perch.y - Math.round(h * 0.93), w, h);
@@ -5283,7 +5046,7 @@ function installSecrets(PF) {
     const cw = Math.round(mwPx / pd);
     const drop = land ? Math.round(clamp(h * 0.06, 16, 44)) : 0; // на сколько гора опущена (пруд при этом остаётся на месте)
     const baseY = land ? Math.round(horizon + (h - horizon) * 0.75) + drop : Math.round(Math.min(horizon + (h - horizon) * 0.25, gy + 8));
-    let ch = Math.round(cw * (land ? 0.6 : 0.8));
+    let ch = Math.round(cw * 0.97);
     ch = Math.max(30, Math.min(ch, Math.floor((baseY - top - 66 * pd) / pd)));
     return { pd, land, cw, ch, x: land ? mountainLeft(w) - Math.round(0.158 * cw * pd) : -Math.round(0.08 * cw * pd), baseY, drop, top, mw: cw * pd, mh: ch * pd };
 }
@@ -6104,12 +5867,13 @@ function installSecrets(PF) {
       const wing = flapping ? Math.floor(t * 3) % 2 : 0;
       const jaw = roaring ? 3 : 1;
       const spr = frame('p', d.lvl, wing, jaw);
-      const dx = Math.round(pp.x - 40 * g.pd);
-      const dy = Math.round(pp.y - 71 * g.pd);
+      const cell = Math.round(g.pd * 1.5); // клетка рисунка дракона чуть крупнее пикселя мира, чтобы он был виден
+      const dx = Math.round(pp.x - spr.feet[0] * cell);
+      const dy = Math.round(pp.y - (spr.feet[1] + 1) * cell);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(spr, dx, dy, spr.width * g.pd, spr.height * g.pd);
-      if (roaring) flame(ctx, dx + 82 * g.pd, dy + 26 * g.pd, 1, 2 * g.pd, now);
+      ctx.drawImage(spr, dx, dy, spr.width * cell, spr.height * cell);
+      if (roaring) flame(ctx, dx + spr.mouth[0] * cell, dy + spr.mouth[1] * cell, 1, 2 * g.pd, now);
       if (d.lvl >= 2) {
         // искры вокруг: у 3 уровня их больше и они золотые
         const n = d.lvl >= 3 ? 8 : 4;
@@ -6118,8 +5882,8 @@ function installSecrets(PF) {
           const tw = 0.5 + 0.5 * Math.sin(now / 200 + i * 2);
           ctx.globalAlpha = 0.3 + 0.7 * tw;
           ctx.fillStyle = d.lvl >= 3 ? '#fff3a0' : '#ffffff';
-          const sx = Math.round(dx + 44 * g.pd + Math.cos(a) * 46 * g.pd);
-          const sy = Math.round(dy + 36 * g.pd + Math.sin(a) * 34 * g.pd);
+          const sx = Math.round(dx + (spr.width / 2) * cell + Math.cos(a) * 36 * g.pd);
+          const sy = Math.round(dy + (spr.height / 2) * cell + Math.sin(a) * 30 * g.pd);
           ctx.fillRect(sx - g.pd, sy, 3 * g.pd, g.pd);
           ctx.fillRect(sx, sy - g.pd, g.pd, 3 * g.pd);
         }
@@ -6328,13 +6092,16 @@ function installSecrets(PF) {
       if (fx !== null) {
         const ph = [0, 1, 2, 1][Math.floor(now / (d.fly && d.fly.caught ? 90 : 130)) % 4];
         const breath = d.fly && !d.fly.caught && ((now % 4200) < 900 || d.fly.t < 1.2); // пасть открыта при взлёте и временами в полёте
-        const spr = frame('f', d.lvl, ph, breath ? 3 : 1);
+        const spr = frame('f', d.lvl, ph, breath ? 3 : d.fly && d.fly.caught ? 2 : 1);
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.translate(Math.round(fx), Math.round(fy));
         ctx.scale(dir, 1);
-        ctx.drawImage(spr, -52 * g.pd, -42 * g.pd, spr.width * g.pd, spr.height * g.pd);
-        if (breath) flame(ctx, 98 * g.pd - 52 * g.pd, 25 * g.pd - 42 * g.pd, 1, 2 * g.pd, now);
+        const cell = Math.round(g.pd * 1.5);
+        const ox = -Math.round(spr.width * 0.5 * cell);
+        const oy = -Math.round(spr.height * 0.55 * cell);
+        ctx.drawImage(spr, ox, oy, spr.width * cell, spr.height * cell);
+        if (breath) flame(ctx, ox + spr.mouth[0] * cell, oy + spr.mouth[1] * cell, 1, 2 * g.pd, now);
         ctx.restore();
         // подсказка «лови»: мерцающая рамка вокруг дракона, пока его можно поймать
         if (d.fly && !d.fly.caught && !d.show) {
