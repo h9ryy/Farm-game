@@ -5039,18 +5039,19 @@ function installSecrets(PF) {
 
   // ---------- Размеры и место горы на экране ----------
   // pd — размер «пикселя» рисунка в экранных пикселях (на телефоне 1, на большом экране 2-3)
-  const mountainStrip = (w) => clamp(w * 0.16, 110, 340); // ширина горы лёжа
+  const mountainStrip = (w, h) => Math.min(clamp(w * 0.16, 110, 340), h && h < 500 ? Math.round(h * 0.27) : 340); // ширина горы лёжа (на низком экране телефона меньше)
   const mountainLeft = (w) => Math.round(w * 0.06);       // отступ горы от левого края лёжа
   function geom(w, h, horizon, top, gy, tile) {
     const pd = tile >= 130 ? 3 : tile >= 70 ? 2 : 1;
     const land = w >= h;
-    const mwPx = land ? mountainStrip(w) : clamp(w * 0.24, 90, 130);
+    const mwPx = land ? mountainStrip(w, h) : clamp(w * 0.24, 90, 130);
     const cw = Math.round(mwPx / pd);
     const drop = land ? Math.round(clamp(h * 0.06, 16, 44)) : 0; // на сколько гора опущена (пруд при этом остаётся на месте)
     const baseY = land ? Math.round(horizon + (h - horizon) * 0.75) + drop : Math.round(Math.min(horizon + (h - horizon) * 0.25, gy + 8));
     let ch = Math.round(cw * 0.97);
     ch = Math.max(30, Math.min(ch, Math.floor((baseY - top - 66 * pd) / pd)));
-    return { pd, land, cw, ch, x: land ? mountainLeft(w) - Math.round(0.158 * cw * pd) : -Math.round(0.08 * cw * pd), baseY, drop, top, mw: cw * pd, mh: ch * pd };
+    const dcell = mwPx >= 150 ? (pd >= 3 ? 5 : 4) : Math.max(1.5, Math.round(mwPx * 0.0145 * 4) / 4); // клетка рисунка дракона: на телефоне мельче, по размеру горы
+    return { pd, land, cw, ch, dcell, x: land ? mountainLeft(w) - Math.round(0.158 * cw * pd) : -Math.round(0.08 * cw * pd), baseY, drop, top, mw: cw * pd, mh: ch * pd };
 }
 
   // Башня и врата стоят справа одной колонкой: башня сверху, врата под ней (на траве).
@@ -5147,7 +5148,7 @@ function installSecrets(PF) {
       const wrap = this.canvas.parentElement;
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
-      this._dragonLeft = this.dragon && w >= h ? Math.round(mountainLeft(w) + mountainStrip(w) * 0.7) : 0;
+      this._dragonLeft = this.dragon && w >= h ? Math.round(mountainLeft(w) + mountainStrip(w, h) * 0.7) : 0;
       return baseResize.call(this, snap);
     };
 
@@ -5869,7 +5870,7 @@ function installSecrets(PF) {
       const wing = flapping ? Math.floor(t * 3) % 2 : 0;
       const jaw = roaring ? 3 : 1;
       const spr = frame('p', d.lvl, wing, jaw);
-      const cell = g.pd >= 3 ? 4 : 3; // клетка рисунка дракона чуть крупнее пикселя мира (2 или 3), чтобы он был виден
+      const cell = g.dcell; // клетка рисунка дракона чуть крупнее пикселя мира (2 или 3), чтобы он был виден
       const dx = Math.round(pp.x - spr.feet[0] * cell); // лапы на площадке, хвост лежит на ней (ниже лап свисает кончик хвоста)
       const dy = Math.round(pp.y - (spr.feet[1] + 1) * cell);
       ctx.save();
@@ -6099,7 +6100,7 @@ function installSecrets(PF) {
         ctx.imageSmoothingEnabled = false;
         ctx.translate(Math.round(fx), Math.round(fy));
         ctx.scale(dir, 1);
-        const cell = g.pd >= 3 ? 4 : 3;
+        const cell = g.dcell;
         const ox = -Math.round(spr.width * 0.5 * cell);
         const oy = -Math.round(spr.height * 0.55 * cell);
         ctx.drawImage(spr, ox, oy, spr.width * cell, spr.height * cell);
