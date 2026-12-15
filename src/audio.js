@@ -327,85 +327,145 @@ class SoundManager {
   }
 
   // ---------- Дракон ----------
-  // Голос дракона: низкая пила через «формант» (как гласная «а»), сверху быстрое дрожание громкости (рычание)
+  // Кривая «перегруза»: добавляет хрип и зернистость, как у настоящего рёва
+  grit(amount) {
+    const n = 1024;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
+    }
+    const sh = this.ctx.createWaveShaper();
+    sh.curve = curve;
+    sh.oversample = '2x';
+    return sh;
+  }
+
+  // Голос дракона: две хриплые пилы (высота сначала подскакивает, потом падает), сверху «рваная» громкость
+  // из двух дрожаний, два «гласных» фильтра (а-о), шум для хрипа и низкий гул груди.
   dragonVoice(len, pitch, gainVal) {
     const c = this.ctx;
     const t0 = c.currentTime;
     const end = t0 + len;
 
-    // громкость: быстро нарастает, держится, затихает
+    // общая громкость: рывок вверх, провисание, затухание
     const env = c.createGain();
     env.gain.setValueAtTime(0.0001, t0);
-    env.gain.linearRampToValueAtTime(gainVal, t0 + len * 0.12);
-    env.gain.linearRampToValueAtTime(gainVal * 0.85, t0 + len * 0.5);
+    env.gain.linearRampToValueAtTime(gainVal, t0 + len * 0.08);
+    env.gain.linearRampToValueAtTime(gainVal * 0.9, t0 + len * 0.45);
     env.gain.exponentialRampToValueAtTime(0.0001, end);
     env.connect(this.soft);
 
-    // рычание: громкость дрожит около 24 раз в секунду
+    // «рваное» рычание: громкость дрожит с двумя разными частотами, поэтому звук неровный, как живой
     const trem = c.createGain();
-    trem.gain.value = 0.72;
-    const lfo = c.createOscillator();
-    lfo.frequency.value = 24;
-    const lfoDepth = c.createGain();
-    lfoDepth.gain.value = 0.28;
-    lfo.connect(lfoDepth);
-    lfoDepth.connect(trem.gain);
+    trem.gain.value = 0.62;
+    [[17, 0.2], [29 + rand(-3, 3), 0.16]].forEach(([hz, depth]) => {
+      const lfo = c.createOscillator();
+      lfo.frequency.value = hz;
+      const d = c.createGain();
+      d.gain.value = depth;
+      lfo.connect(d);
+      d.connect(trem.gain);
+      lfo.start(t0);
+      lfo.stop(end + 0.05);
+    });
     trem.connect(env);
-    lfo.start(t0);
-    lfo.stop(end + 0.05);
 
-    // голос: две слегка разные пилы, высота плавно падает
+    // голос: пилы + квадрат на октаву ниже; высота подпрыгивает вверх, потом падает
     const src = c.createGain();
-    src.gain.value = 0.5;
-    [1, 1.012].forEach((k) => {
+    src.gain.value = 0.55;
+    [[1, 'sawtooth', 1], [1.018, 'sawtooth', 0.8], [0.5, 'square', 0.35]].forEach(([k, type, a]) => {
       const o = c.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(pitch * k, t0);
-      o.frequency.exponentialRampToValueAtTime(pitch * k * 0.7, end);
-      o.connect(src);
+      o.type = type;
+      o.frequency.setValueAtTime(pitch * k * 0.85, t0);
+      o.frequency.exponentialRampToValueAtTime(pitch * k * 1.15, t0 + len * 0.18);
+      o.frequency.exponentialRampToValueAtTime(pitch * k * 0.55, end);
+      const g = c.createGain();
+      g.gain.value = a;
+      o.connect(g);
+      g.connect(src);
       o.start(t0);
       o.stop(end + 0.05);
     });
+    const grit = this.grit(3.5);
+    src.connect(grit);
 
-    // «тело»: только низкие гармоники
+    // тело: низкие гармоники
     const body = c.createBiquadFilter();
     body.type = 'lowpass';
-    body.frequency.value = 600;
+    body.frequency.value = 520;
     const bodyGain = c.createGain();
-    bodyGain.gain.value = 0.7;
-    src.connect(body);
+    bodyGain.gain.value = 0.8;
+    grit.connect(body);
     body.connect(bodyGain);
     bodyGain.connect(trem);
 
-    // «гласная»: полоса частот ездит вверх и вниз
-    const form = c.createBiquadFilter();
-    form.type = 'bandpass';
-    form.Q.value = 2.2;
-    form.frequency.setValueAtTime(400, t0);
-    form.frequency.exponentialRampToValueAtTime(850, t0 + len * 0.35);
-    form.frequency.exponentialRampToValueAtTime(480, end);
-    const formGain = c.createGain();
-    formGain.gain.value = 1.1;
-    src.connect(form);
-    form.connect(formGain);
-    formGain.connect(trem);
+    // две «гласные»: полосы частот ездят от «а» к «о» и назад
+    [[1, 700, 450, 1.7], [2, 1300, 850, 1.4]].forEach(([n, f0, f1, level]) => {
+      const f = c.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = 2.6;
+      f.frequency.setValueAtTime(f0 * 0.6, t0);
+      f.frequency.exponentialRampToValueAtTime(f0, t0 + len * 0.3);
+      f.frequency.exponentialRampToValueAtTime(f1, end);
+      const fg = c.createGain();
+      fg.gain.value = level * (n === 1 ? 0.55 : 0.28);
+      grit.connect(f);
+      f.connect(fg);
+      fg.connect(trem);
+    });
+
+    // хрип: полосовой шум, который тоже рвётся вместе с голосом
+    const ns = c.createBufferSource();
+    ns.buffer = this.noiseBuf;
+    ns.loop = true;
+    const nf = c.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.Q.value = 0.9;
+    nf.frequency.setValueAtTime(900, t0);
+    nf.frequency.exponentialRampToValueAtTime(1700, t0 + len * 0.3);
+    nf.frequency.exponentialRampToValueAtTime(600, end);
+    const ng = c.createGain();
+    ng.gain.value = 0.26;
+    ns.connect(nf);
+    nf.connect(ng);
+    ng.connect(trem);
+    ns.start(t0, Math.random() * 0.4);
+    ns.stop(end + 0.05);
+
+    // грудь: низкий синус, который тоже падает
+    const sub = c.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(pitch * 0.55, t0);
+    sub.frequency.exponentialRampToValueAtTime(pitch * 0.3, end);
+    const sg = c.createGain();
+    sg.gain.value = 0.5;
+    sub.connect(sg);
+    sg.connect(env);
+    sub.start(t0);
+    sub.stop(end + 0.05);
   }
 
-  // Рёв дракона: теплее и громче, чем раньше, с дыханием
+  // Рёв дракона: хриплый крик, потом выдох с шипением
   playRoar() {
-    if (!this.ready('roar', 600) || !this.take(1.3)) return;
+    if (!this.ready('roar', 600) || !this.take(1.7)) return;
     try {
-      this.dragonVoice(1.05, 105, 0.2);
-      this.sweep(this.ctx.currentTime + 0.03, 0.9, 'lowpass', 1100, 350, 0.05, this.soft, 0.7, 0.12);
+      const t0 = this.ctx.currentTime;
+      this.dragonVoice(1.15, 120, 0.2);
+      // выдох: шипящий шум в конце рёва
+      this.sweep(t0 + 0.55, 0.9, 'bandpass', 3200, 1400, 0.05, this.soft, 0.9, 0.25);
+      // низкий удар в начале
+      this.tone('sine', 90, t0, 0.35, this.envelope(t0, 0.01, 0.12, 0.35, this.soft), 45);
     } catch (e) {}
   }
 
-  // Взлёт дракона: короткое рычание и взмахи крыльев
+  // Взлёт дракона: короткий рык и взмахи крыльев (низкие «вух»)
   playGrowl() {
-    if (!this.ready('growl', 400) || !this.take(0.8)) return;
+    if (!this.ready('growl', 400) || !this.take(1)) return;
     try {
-      this.dragonVoice(0.5, 128, 0.12);
-      this.sweep(this.ctx.currentTime, 0.7, 'bandpass', 250, 1200, 0.06, this.soft, 1.2, 0.25);
+      const t0 = this.ctx.currentTime;
+      this.dragonVoice(0.55, 145, 0.13);
+      [0.05, 0.3, 0.55].forEach((d) => this.sweep(t0 + d, 0.28, 'lowpass', 500, 160, 0.09, this.soft, 0.8, 0.07));
     } catch (e) {}
   }
 
@@ -479,41 +539,96 @@ class SoundManager {
     } catch (e) {}
   }
 
-  // Песня кита: плавные подъёмы с лёгким вибрато и обертонами, три фразы
-  song(f0, f1, len, gainVal, delay = 0) {
+  // Простор «под водой»: длинное эхо из затухающего шума (создаём один раз)
+  reverb() {
+    if (this._rev) return this._rev;
+    const c = this.ctx;
+    const len = Math.floor(c.sampleRate * 3.2);
+    const ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+    }
+    const conv = c.createConvolver();
+    conv.buffer = ir;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1600;
+    const wet = c.createGain();
+    wet.gain.value = 0.9;
+    conv.connect(lp);
+    lp.connect(wet);
+    wet.connect(this.master);
+    this._rev = conv;
+    return conv;
+  }
+
+  // Один зов кита: плавный подъём до пика и спуск, дрожание высоты, гармоники и эхо.
+  // f0 → f1 (в пике, на 40% длины) → f2 (в конце)
+  whaleCall(f0, f1, f2, len, gainVal, delay = 0) {
     const c = this.ctx;
     const t0 = c.currentTime + delay;
     const end = t0 + len;
-    const env = this.envelope(t0, len * 0.3, gainVal, len, this.soft);
-    [[1, 1], [2, 0.3], [3, 0.12]].forEach(([k, a]) => {
+    const bus = c.createGain();
+    bus.gain.setValueAtTime(0.0001, t0);
+    bus.gain.linearRampToValueAtTime(gainVal, t0 + len * 0.32);
+    bus.gain.linearRampToValueAtTime(gainVal * 0.7, t0 + len * 0.7);
+    bus.gain.exponentialRampToValueAtTime(0.0001, end);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(700, t0);
+    lp.frequency.linearRampToValueAtTime(1700, t0 + len * 0.4);
+    lp.frequency.linearRampToValueAtTime(600, end);
+    lp.Q.value = 0.7;
+    bus.connect(lp);
+    lp.connect(this.soft);
+    const send = c.createGain();
+    send.gain.value = 0.85;
+    lp.connect(send);
+    send.connect(this.reverb());
+    // медленное дрожание высоты, чуть быстрее к пику
+    const lfo = c.createOscillator();
+    lfo.frequency.setValueAtTime(3.6, t0);
+    lfo.frequency.linearRampToValueAtTime(6, t0 + len * 0.4);
+    lfo.frequency.linearRampToValueAtTime(3.2, end);
+    lfo.start(t0);
+    lfo.stop(end + 0.05);
+    [[1, 1, 'sine'], [2, 0.5, 'sine'], [3, 0.22, 'sine'], [4, 0.09, 'triangle'], [0.5, 0.35, 'sine']].forEach(([k, a, type]) => {
       const o = c.createOscillator();
-      o.type = 'sine';
+      o.type = type;
       o.frequency.setValueAtTime(f0 * k, t0);
-      o.frequency.exponentialRampToValueAtTime(f1 * k, t0 + len * 0.55);
-      o.frequency.exponentialRampToValueAtTime(f1 * k * 0.93, end);
-      const lfo = c.createOscillator();
-      lfo.frequency.value = 5.2;
-      const lg = c.createGain();
-      lg.gain.value = f0 * k * 0.015;
-      lfo.connect(lg);
-      lg.connect(o.frequency);
+      o.frequency.exponentialRampToValueAtTime(f1 * k, t0 + len * 0.4);
+      o.frequency.exponentialRampToValueAtTime(f2 * k, end);
+      const vib = c.createGain();
+      vib.gain.value = f1 * k * 0.012;
+      lfo.connect(vib);
+      vib.connect(o.frequency);
       const g = c.createGain();
       g.gain.value = a;
       o.connect(g);
-      g.connect(env);
+      g.connect(bus);
       o.start(t0);
       o.stop(end + 0.05);
-      lfo.start(t0);
-      lfo.stop(end + 0.05);
     });
   }
 
+  // Песня кита: щелчки, потом три зова: низкий подъём, высокий «вопрос», глубокий ответ
   playWhale() {
-    if (!this.ready('whale', 900) || !this.take(4.5)) return;
+    if (!this.ready('whale', 900) || !this.take(6.2)) return;
     try {
-      this.song(196, 294, 2.2, 0.12, 0); // соль → ре
-      this.song(262, 392, 2.0, 0.07, 0.9); // до → соль, ответ
-      this.song(147, 220, 2.4, 0.09, 1.7); // ре → ля, низкий финал
+      const t0 = this.ctx.currentTime;
+      // щелчки китов: всё чаще, как эхолокация
+      let t = 0;
+      let gap = 0.16;
+      for (let i = 0; i < 7; i++) {
+        this.noise(t0 + t, 0.03, 'bandpass', 2400, 0.05, this.soft, 6);
+        this.tone('sine', 900, t0 + t, 0.03, this.envelope(t0 + t, 0.002, 0.02, 0.03, this.soft), 500);
+        t += gap;
+        gap *= 0.78;
+      }
+      this.whaleCall(130, 260, 175, 2.6, 0.09, 0.7);   // низкий подъём и спуск
+      this.whaleCall(240, 440, 330, 2.0, 0.06, 2.0);    // высокий «вопрос»
+      this.whaleCall(110, 175, 82, 2.8, 0.085, 3.3);    // глубокий ответ вниз
     } catch (e) {}
   }
 
