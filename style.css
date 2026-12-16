@@ -111,13 +111,6 @@ html, body {
   box-shadow: inset -4px -4px 0 #2fa862, inset 4px 4px 0 #c8f7dc, 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 .sell-btn.ad-btn.active { background: #ffd23f; animation: shopPulse 0.9s infinite alternate; }
-/* Подпись «РЕКЛАМА: x2 ДОХОД» длиннее прежней: на ПК чуть мельче, чтобы панель осталась в одну строку (на телефоне размер задаёт --u ниже) */
-@media (min-height: 561px) {
-  .sell-btn.ad-btn { font-size: 12px; padding: 18px 18px; }
-}
-@media (min-height: 561px) and (min-width: 1400px) {
-  .sell-btn.ad-btn { font-size: 13px; }
-}
 @keyframes adAttention {
   0%, 100% { scale: 1; filter: brightness(1); }
   50% { scale: 1.06; filter: brightness(1.12); }
@@ -139,6 +132,40 @@ html, body {
   justify-content: center;
 }
 .shop-btn.alert { background: #ffe08a; animation: shopPulse 0.9s infinite alternate; }
+
+/* На ПК задание всегда под показателями и всеми четырьмя кнопками. */
+@media (min-height: 561px) {
+  .hud-top {
+    display: grid;
+    grid-template-columns: repeat(5, max-content) minmax(max-content, 1fr) max-content;
+    gap: min(14px, 0.85vw);
+    left: max(min(16px, 1.1vw), env(safe-area-inset-left));
+    right: max(min(16px, 1.1vw), env(safe-area-inset-right));
+  }
+  .hud-box {
+    padding-inline: min(20px, 1vw);
+    gap: min(12px, 0.65vw);
+  }
+  .hud-label { font-size: min(20px, 1.5vw); }
+  .hud-value { font-size: min(24px, 1.65vw); }
+  .level-box .hud-label { font-size: min(16px, 1.15vw); }
+  .xp-bar { width: min(130px, 8vw); }
+  .hud-actions .shop-btn {
+    padding-inline: min(20px, 1.2vw);
+    font-size: min(28px, 2vw);
+  }
+  .hud-actions .sell-btn {
+    margin-left: 0;
+    min-width: min(190px, 13vw);
+    padding-inline: min(28px, 1vw);
+    font-size: min(18px, 1.25vw);
+  }
+  .hud-actions .ad-btn {
+    justify-self: end;
+    font-size: min(13px, 0.9vw);
+  }
+  .hud-top .quest-box { grid-column: 1 / -1; }
+}
 
 @keyframes shopPulse { from { transform: scale(1); } to { transform: scale(1.12); } }
 

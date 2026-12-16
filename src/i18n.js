@@ -58,7 +58,7 @@ export function saveLang(code) {
 // Переводит неподвижный текст страницы: элементы с data-i18n (русский текст внутри = ключ)
 function applyStatic() {
   document.documentElement.lang = lang;
-  document.title = t('Пиксельная Ферма');
+  document.title = t('Пиксельная ферма: Тайны урожая');
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.textContent.trim());
   });

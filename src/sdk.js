@@ -66,6 +66,18 @@ export class YandexSDK {
     } catch (e) {}
   }
 
+  canShowFullscreenAd() {
+    return typeof this.ysdk?.adv?.showFullscreenAdv === 'function';
+  }
+
+  showFullscreenAd(callbacks) {
+    try {
+      this.ysdk.adv.showFullscreenAdv({ callbacks });
+    } catch (error) {
+      callbacks.onError(error);
+    }
+  }
+
   // Реклама с наградой. callbacks: onOpen, onRewarded, onClose, onError.
   // Без SDK (локальный тест) награда выдаётся сразу по клику, чтобы можно было проверить механику.
   showRewarded(cb) {
@@ -73,6 +85,7 @@ export class YandexSDK {
     if (!adv || typeof adv.showRewardedVideo !== 'function') {
       console.log('[SDK] no ysdk -> rewarded stub: reward is granted immediately');
       if (cb.onRewarded) cb.onRewarded();
+      if (cb.onClose) cb.onClose();
       return;
     }
     try {

@@ -18,6 +18,7 @@ const MAX_LEVEL = LEVEL_XP.length - 1;
 // Перед выпуском игры поставь false: отключит служебные адреса ?reset и ?win
 const DEV_TOOLS = false;
 const AD_BONUS_SECONDS = 60; // длительность бонуса за рекламу (x2 доход + автосбор)
+const FULLSCREEN_AD_INTERVAL = 8 * 60;
 const MAX_SPAN = 8;   // ферму можно строить в любую сторону, но рамка вокруг всего не больше 8x8 клеток
 const COORD_LIMIT = 30; // защита от «битых» координат в сохранении
 const BASE = 96;      // базовый размер грядки при рисовании (дальше масштабируется)
@@ -779,6 +780,7 @@ class PixelFarm {
     this.guides = {}; // подсказки «куда нажать», которые уже показывали (каждая один раз)
     this.hoveredPlot = null;
     this.lastTime = performance.now();
+    this.fullscreenAdElapsed = 0;
 
     this.init();
   }
@@ -1743,12 +1745,14 @@ class PixelFarm {
         sound.setPaused(true);
         sdk.gameplayStop();
       } else {
-        if (document.hasFocus()) sound.setPaused(false);
+        if (!this.adPausedAt && document.hasFocus()) sound.setPaused(false);
         if (!this.adBusy) sdk.gameplayStart();
       }
     });
     window.addEventListener('blur', () => sound.setPaused(true));
-    window.addEventListener('focus', () => sound.setPaused(false));
+    window.addEventListener('focus', () => {
+      if (!this.adPausedAt && !document.hidden) sound.setPaused(false);
+    });
     window.addEventListener('pagehide', () => this.saveGame());
     document.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -2355,7 +2359,11 @@ class PixelFarm {
       modal.classList.remove('hidden');
       this.renderShop();
     };
-    const closeShop = () => modal.classList.add('hidden');
+    const closeShop = () => {
+      if (modal.classList.contains('hidden')) return;
+      this.closeShop();
+      this.maybeShowFullscreenAd();
+    };
 
     document.getElementById('shopBtn').addEventListener('click', openShop);
 
@@ -2934,34 +2942,84 @@ class PixelFarm {
     this.adRefresh();
   }
 
+  pauseForAd() {
+    if (this.adPausedAt) return;
+    this.adPausedAt = Date.now();
+    document.getElementById('game-wrapper').inert = true;
+    sound.setPaused(true);
+    sdk.gameplayStop();
+  }
+
+  resumeAfterAd() {
+    if (!this.adPausedAt) return;
+    const elapsed = Date.now() - this.adPausedAt;
+    for (const plot of this.plots) {
+      if (plot.state === 'growing') plot.plantedAt += elapsed;
+      if (plot.state === 'ripe' && plot.ripeAt) plot.ripeAt += elapsed;
+    }
+    for (const entry of this.valueLog) entry.t += elapsed;
+    this.adPausedAt = 0;
+    document.getElementById('game-wrapper').inert = false;
+    this.lastTime = performance.now();
+    if (!document.hidden) {
+      if (document.hasFocus()) sound.setPaused(false);
+      sdk.gameplayStart();
+    }
+  }
+
+  maybeShowFullscreenAd() {
+    if (this.fullscreenAdElapsed < FULLSCREEN_AD_INTERVAL || !this.tutorialDone ||
+        this.adBusy || this.adBonusActive() || document.hidden || !document.hasFocus() ||
+        !document.getElementById('popup').classList.contains('hidden') ||
+        !document.getElementById('settingsModal').classList.contains('hidden')) return;
+    if (!sdk.canShowFullscreenAd()) return;
+
+    this.fullscreenAdElapsed = 0;
+    this.adBusy = true;
+    this.adRefresh();
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      this.adBusy = false;
+      this.resumeAfterAd();
+      this.adRefresh();
+    };
+    sdk.showFullscreenAd({
+      onOpen: () => { if (!finished) this.pauseForAd(); },
+      onClose: finish,
+      onError: finish,
+    });
+  }
+
   watchAd() {
     if (this.adBusy || this.adBonusActive()) return;
     this.adBusy = true;
     this.adRefresh();
-    const done = () => {
+    let rewarded = false;
+    let finished = false;
+    const done = (failed = false) => {
+      if (finished) return;
+      finished = true;
       this.adBusy = false;
-      this.adRefresh();
-    };
-    sdk.showRewarded({
-      onOpen: () => { sound.setPaused(true); sdk.gameplayStop(); },
-      onRewarded: () => {
+      this.resumeAfterAd();
+      if (rewarded) {
         this.adBonusUntil = Date.now() + AD_BONUS_SECONDS * 1000;
         sound.playUnlock();
         this.addFloatingText(this.cw / 2, this.ch / 2, t('x2 ДОХОД + САМ СОБИРАЕТ!'), '#ffd23f', 16);
-        this.adRefresh();
-      },
-      onClose: () => {
-        if (!document.hidden) { sound.setPaused(false); sdk.gameplayStart(); }
-        done();
-      },
-      onError: () => {
-        if (!document.hidden) { sound.setPaused(false); sdk.gameplayStart(); }
-        done();
+      } else if (failed) {
         this.addFloatingText(this.cw / 2, this.ch / 2, t('РЕКЛАМА НЕДОСТУПНА'), '#ff8a8a', 12);
+      }
+      this.adRefresh();
+    };
+    sdk.showRewarded({
+      onOpen: () => { if (!finished) this.pauseForAd(); },
+      onRewarded: () => {
+        rewarded = true;
       },
+      onClose: () => done(),
+      onError: () => done(true),
     });
-    // заглушка без SDK сразу выдала награду и onClose не вызовет
-    if (this.adBonusActive()) done();
   }
 
   collectAllRipe() {
@@ -3072,8 +3130,13 @@ class PixelFarm {
   loop(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000;
     this.lastTime = currentTime;
-    this.update(dt);
-    this.render();
+    if (!this.adBusy && !document.hidden && document.hasFocus()) {
+      this.fullscreenAdElapsed = Math.min(FULLSCREEN_AD_INTERVAL, this.fullscreenAdElapsed + Math.max(0, Math.min(dt, 1)));
+    }
+    if (!this.adPausedAt) {
+      this.update(dt);
+      this.render();
+    }
     requestAnimationFrame((t) => this.loop(t));
   }
 
