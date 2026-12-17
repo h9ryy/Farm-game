@@ -759,11 +759,11 @@ html, body {
   /* панель семян: уже и плотнее */
   .seed-bar { top: calc(var(--hud-h, 56px) + var(--u) * 0.5); bottom: calc(var(--u) * 0.5); gap: calc(var(--u) * 0.4); padding: calc(var(--u) * 0.3); }
   .seed-btn { padding: calc(var(--u) * 0.3) 0 calc(var(--u) * 0.25); border-width: max(2px, calc(var(--u) * 0.35)); box-shadow: inset -2px -2px 0 #e6d3af, inset 2px 2px 0 #ffffff; }
-  .seed-icon { height: calc(var(--u) * 3.9); }
-  .seed-img { width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); }
+  .seed-icon { height: calc(var(--u) * 4.4); }
+  .seed-img { width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
   .seed-q { font-size: calc(var(--u) * 2.6); }
   .seed-btn[data-state="hidden"] .seed-q { font-size: calc(var(--u) * 3.2); }
-  .seed-info { font-size: calc(var(--u) * 1); }
+  .seed-info { font-size: max(6px, calc(var(--u) * 1.12)); }
 }
 
 @media (max-height: 340px) and (orientation: landscape) {

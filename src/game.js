@@ -894,11 +894,13 @@ class PixelFarm {
     return Math.max(0, this.inventory[id] - this.reservedFor(id));
   }
 
-  // Средний доход от сбора урожая за последнюю минуту (монет в секунду)
-  incomePerSec() {
-    const from = Date.now() - 60000;
-    this.valueLog = this.valueLog.filter((e) => e.t >= from);
-    return this.valueLog.reduce((a, e) => a + e.v, 0) / 60;
+  // Средняя стоимость собранного урожая в секунду за выбранное окно.
+  incomePerSec(seconds = 60) {
+    const now = Date.now();
+    const keepFrom = now - Math.max(60, BUILDING_SETTINGS.dragonSeconds) * 1000;
+    const from = now - seconds * 1000;
+    this.valueLog = this.valueLog.filter((entry) => entry.t >= keepFrom);
+    return this.valueLog.reduce((total, entry) => entry.t >= from ? total + entry.v : total, 0) / seconds;
   }
 
   // Яйцо стоит несколько секунд твоего дохода (см. eggSeconds), но не меньше трёх пшениц
@@ -1885,7 +1887,8 @@ class PixelFarm {
     const bt = autoTile + gap;
     this.sceneBlock = this.buildings.map((b) => ({ x: gx + (b.x - minX) * bt, y: gy + (b.y - minY) * bt, w: autoTile, h: autoTile }))
       .concat(this.dragonBlock ? this.dragonBlock(w, h, horizon, top, gy, autoTile, edge) : []);
-    const key = `${w}x${h}x${this.dpr}x${horizon}x${this.sceneS}x` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
+    const pondKey = this._pond ? `${this._pond.x},${this._pond.y}` : '';
+    const key = `${w}x${h}x${this.dpr}x${horizon}x${this.sceneS}:${pondKey}:` + this.sceneBlock.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`).join(';');
     if (key !== this.sceneryKey) {
       this.sceneryKey = key;
       this.horizon = horizon;
@@ -3775,9 +3778,38 @@ class PixelFarm {
   // Вспаханная земля, тропинка к калитке и забор идут только вокруг грядок.
   // Здания стоят снаружи забора прямо на траве фона: у них только тень, подсветка травы и пучки.
   drawFarmland() {
-    const ctx = this.ctx;
+    if (!this.plots.length) return;
+    const scale = this.dpr || 1;
+    const key = [this.cw, this.ch, scale, this.sceneS, this.tile, this.gap,
+      this.gridX, this.gridY, this.minX, this.minY,
+      this.plots.map(({ x, y }) => `${x},${y}`).join(';'),
+      this.buildings.map(({ id, x, y }) => `${id},${x},${y}`).join(';'),
+    ].join('|');
+    if (!this.farmlandLayer) this.farmlandLayer = document.createElement('canvas');
+    const layer = this.farmlandLayer;
+    if (this.farmlandKey !== key) {
+      const positions = [...this.plots, ...this.buildings].map((cell) => this.plotPos(cell));
+      const margin = 2 * this.tile + 16;
+      const left = Math.max(0, Math.floor(Math.min(...positions.map(({ px }) => px)) - margin));
+      const top = Math.max(0, Math.floor(Math.min(...positions.map(({ py }) => py)) - margin));
+      const right = Math.min(this.cw, Math.ceil(Math.max(...positions.map(({ px }) => px)) + margin));
+      this.farmlandLayerX = left;
+      this.farmlandLayerY = top;
+      const width = Math.max(1, (right - left) * scale);
+      const height = Math.max(1, (this.ch - top) * scale);
+      if (layer.width !== width) layer.width = width;
+      if (layer.height !== height) layer.height = height;
+      const ctx = layer.getContext('2d');
+      ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+      ctx.clearRect(left, top, width / scale, height / scale);
+      this.paintFarmland(ctx);
+      this.farmlandKey = key;
+    }
+    this.ctx.drawImage(layer, this.farmlandLayerX, this.farmlandLayerY, layer.width / scale, layer.height / scale);
+  }
+
+  paintFarmland(ctx) {
     const cells = this.plots;
-    if (cells.length === 0) return;
     const t = this.tile;
     const gp = this.gap;
     const H = this.ch;
@@ -4618,9 +4650,9 @@ class PixelFarm {
 
 // =====================================================================================
 // СЕКРЕТНЫЕ ЗДАНИЯ (после Космического колеса): Гора дракона, Башня времени, Звёздные врата.
-//  1) «Гора дракона» (25 млрд): раз в ~45 с дракон взлетает над полем, тапни по нему: монеты и опыт.
-//  2) «Башня времени» (50 млрд): раз в 90 с тапни по башне, и все растущие посевы мгновенно созревают.
-//  3) «Звёздные врата» (200 млрд): раз в 75 с из врат в пруду выплывает космический кит и роняет звёзды, лови их.
+//  1) «Гора дракона» (25 млрд): раз в ~45 с дракон взлетает над полем, тапни по нему, чтобы получить монеты.
+//  2) «Звёздные врата» (50 млрд): раз в 75 с из врат в пруду выплывает космический кит и роняет звёзды, лови их.
+//  3) «Башня времени» (200 млрд): раз в 90 с тапни по башне, и все растущие посевы мгновенно созревают.
 // Каждое следующее здание открывается после предыдущего, у всех сразу максимальный уровень, улучшений нет.
 // Цены и интервалы: data.js (SECRET_BUILDING, SECRET_TOWER, SECRET_GATE и dragon* в BUILDING_SETTINGS).
 // Подключается в самом низу файла строкой installSecrets(PixelFarm). Всё внутри одной функции, чтобы имена не пересекались.
@@ -5235,6 +5267,12 @@ function installSecrets(PF) {
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
       this._dragonLeft = this.dragon && w >= h ? Math.round(mountainLeft(w) + mountainStrip(w, h) * 0.7) : 0;
+      if (this.sideLayout()) {
+        // Оставляем место под берег и врата даже до покупки горы дракона.
+        const pondCenter = mountainLeft(w) + mountainStrip(w, h) * (0.5 - 0.158);
+        const pondRadius = clamp(Math.ceil(w) * 0.07, 48, 120);
+        this._dragonLeft = Math.max(this._dragonLeft, Math.ceil(pondCenter + pondRadius + 18));
+      }
       return baseResize.call(this, snap);
     };
 
@@ -5325,7 +5363,7 @@ function installSecrets(PF) {
     P.secretUnlocked = function (n = 1) {
       if (n === 1) return this.hasBuilding(SECRET_BUILDING.requires);
       if (n === 2) return !!this.dragon;
-      return !!this.sTower;
+      return !!this.sGate;
     };
 
     const startShow = (g) => {
@@ -5349,7 +5387,7 @@ function installSecrets(PF) {
     };
 
     P.buyTower = function () {
-      if (this.sTower || anyShow(this) || !this.secretUnlocked(2) || this.coins < ST.cost) {
+      if (this.sTower || anyShow(this) || !this.secretUnlocked(3) || this.coins < ST.cost) {
         sound.playClick();
         return;
       }
@@ -5359,7 +5397,7 @@ function installSecrets(PF) {
     };
 
     P.buyGate = function () {
-      if (this.sGate || anyShow(this) || !this.secretUnlocked(3) || this.coins < SG.cost) {
+      if (this.sGate || anyShow(this) || !this.secretUnlocked(2) || this.coins < SG.cost) {
         sound.playClick();
         return;
       }
@@ -5426,14 +5464,13 @@ function installSecrets(PF) {
       };
       const built = (key, mk, def, info) => this.secretCard(icon(key, mk), def.name, def.desc, info, 'sx:none', false, true, t('ЕСТЬ'), 'secret-card built tier3');
 
-      const power = decimal(+this.bpow('dragon').toFixed(2));
       const html =
         (mystery(1, 'mountain', S, 'sx:buy', !!this.dragon) ||
-          built('sx:d' + this.dragon.lvl, () => iconRevealed(this.dragon.lvl), S, t('Награда ×{0}', power))) +
-        (mystery(2, 'tower', ST, 'sx:buy2', !!this.sTower) ||
-          built('sx:tower', iconTower, ST, t('Раз в {0} с', ST.interval))) +
-        (mystery(3, 'ring', SG, 'sx:buy3', !!this.sGate) ||
-          built('sx:gate', iconGate, SG, t('{0} звёзд за выход кита', SG.stars)));
+          built('sx:d' + this.dragon.lvl, () => iconRevealed(this.dragon.lvl), S, t('Доход фермы за {0} с', BUILDING_SETTINGS.dragonSeconds))) +
+        (mystery(2, 'ring', SG, 'sx:buy3', !!this.sGate) ||
+          built('sx:gate', iconGate, SG, t('{0} звёзд за выход кита', SG.stars))) +
+        (mystery(3, 'tower', ST, 'sx:buy2', !!this.sTower) ||
+          built('sx:tower', iconTower, ST, t('Раз в {0} с', ST.interval)));
       list.insertAdjacentHTML('beforeend', `<div class="shop-title">${t('СЕКРЕТЫ')}</div>` + html);
     };
 
@@ -5517,23 +5554,18 @@ function installSecrets(PF) {
       const d = this.dragon;
       const f = d.fly;
       const S = BUILDING_SETTINGS;
-      const p = this.bpow('dragon');
-      const coins = Math.round(Math.max(3 * this.priceOf(CROPS.wheat), this.incomePerSec() * S.dragonSeconds) * p);
-      const xp = Math.round(this.xpPerHarvest() * S.dragonHarvests * p);
-      const before = this.level;
+      const income = this.incomePerSec(S.dragonSeconds) * S.dragonSeconds;
+      const coins = Math.round(Math.max(6 * this.priceOf(CROPS.wheat), income));
       this.coins += coins;
       this.stats.earned += coins;
-      this.xp += xp;
       sound.playRoar();
       sound.playUnlock();
       this.buzz(40);
       this.addFloatingText(f.x, f.y, t('ДРАКОН! +💰{0}', this.fmtNum(coins)), '#ffd23f', 11);
-      this.addFloatingText(f.x, f.y + 22, t('+{0} ОПЫТА', this.fmtNum(xp)), '#9fe6ff', 10);
       for (let i = 0; i < 3; i++) this.spawnHarvestParticles(f.x + (i - 1) * 20, f.y);
       this.flyItem(f.x, f.y, '💰', 'coinsVal', 6);
       f.caught = true;
       f.home = { t: 0, x0: f.x, y0: f.y };
-      this.checkLevelUp(before);
       this.updateUI();
     };
 
