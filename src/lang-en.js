@@ -211,6 +211,7 @@ export const EN = {
   "ЗАДАНИЕ ВЫПОЛНЕНО!": "QUEST COMPLETE!",
   "x2 ДОХОД {0}с": "x2 INCOME {0}s",
   "🎬 ЖДИТЕ…": "🎬 WAIT…",
+  "Загрузка рекламы…": "Loading ad…",
   "🎬 РЕКЛАМА: x2 ДОХОД": "🎬 WATCH AD: x2 INCOME",
   "БОНУС ЗАКОНЧИЛСЯ": "BONUS OVER",
   "x2 ДОХОД + САМ СОБИРАЕТ!": "x2 INCOME + AUTO-HARVEST!",

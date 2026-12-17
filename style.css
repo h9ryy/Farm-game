@@ -44,6 +44,23 @@ html, body {
   background-color: #72be6b;
 }
 
+.fullscreen-ad-status {
+  position: fixed;
+  z-index: 100;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100vw - 24px);
+  padding: 14px 18px;
+  border: 3px solid #654421;
+  background: #fff4d2;
+  color: #4d341b;
+  font-size: clamp(10px, 2vw, 14px);
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* ---------- ВЕРХНЯЯ ПАНЕЛЬ ---------- */
 .hud-top {
   position: absolute;
@@ -253,6 +270,19 @@ html, body {
 }
 .seed-bar::-webkit-scrollbar { display: none; }
 
+@media (min-height: 561px) {
+  .seed-bar {
+    min-width: 0;
+    padding-bottom: 5px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: auto;
+    scrollbar-color: #c89b62 #654421;
+  }
+  .seed-bar::-webkit-scrollbar { display: block; height: 12px; }
+  .seed-bar::-webkit-scrollbar-track { background: #654421; }
+  .seed-bar::-webkit-scrollbar-thumb { background: #c89b62; }
+}
+
 .seed-btn {
   flex: 0 0 104px;
   min-width: 0;
@@ -441,6 +471,23 @@ html, body {
   position: relative;
 }
 .shop-tab.active { background: #ffb703; color: #4a2800; }
+
+@media (min-height: 561px) {
+  #shopModal .modal-card { max-width: 760px; padding: 20px; }
+  #shopModal .modal-title { font-size: 17px; line-height: 1.5; }
+  #shopModal .close-btn { font-size: 14px; padding: 9px 13px; }
+  #shopModal .shop-title,
+  #shopModal .shop-tab,
+  #shopModal .guide-banner { font-size: 11px; line-height: 1.5; }
+  #shopModal .shop-tab { padding: 12px 6px; }
+  #shopModal .up-card { gap: 14px; padding: 12px; }
+  #shopModal .up-name { font-size: 13px; line-height: 1.5; }
+  #shopModal .up-desc,
+  #shopModal .up-lvl,
+  #shopModal .up-effect { font-size: 11px; line-height: 1.45; }
+  #shopModal .up-buy { font-size: 11px; min-width: 100px; }
+}
+
 .shop-tab.alert::after {
   content: '!';
   position: absolute;

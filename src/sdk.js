@@ -1,4 +1,18 @@
 // Yandex Games SDK Bridge
+async function withTimeout(promise, ms) {
+  let timeout;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('SDK request timed out')), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export class YandexSDK {
   constructor() {
     this.ysdk = null;
@@ -23,10 +37,7 @@ export class YandexSDK {
     if (typeof window.YaGames !== 'undefined') {
       try {
         // Запас 8 секунд, чтобы игра не зависла, если запущена не на Яндексе
-        this.ysdk = await Promise.race([
-          window.YaGames.init(),
-          new Promise((_, reject) => setTimeout(() => reject('timeout'), 8000))
-        ]);
+        this.ysdk = await withTimeout(window.YaGames.init(), 8000);
 
         // Язык определяем при запуске (требование модерации)
         try {
@@ -34,7 +45,7 @@ export class YandexSDK {
         } catch (e) {}
 
         try {
-          this.player = await this.ysdk.getPlayer({ scopes: false });
+          this.player = await withTimeout(this.ysdk.getPlayer({ scopes: false }), 3000);
         } catch (e) {}
       } catch (e) {
         console.warn('[SDK] Init bypassed:', e);
@@ -107,7 +118,7 @@ export class YandexSDK {
       localStorage.setItem('pixel_farm_save', JSON.stringify(data));
     } catch (e) {}
 
-    if (this.player) {
+    if (this.player && this.cloudLoaded) {
       try {
         await this.player.setData(data, true);
       } catch (e) {}
@@ -117,7 +128,8 @@ export class YandexSDK {
   async loadData() {
     if (this.player) {
       try {
-        const cloudData = await this.player.getData();
+        const cloudData = await withTimeout(this.player.getData(), 3500);
+        this.cloudLoaded = true;
         if (cloudData && Object.keys(cloudData).length > 0) return cloudData;
       } catch (e) {}
     }

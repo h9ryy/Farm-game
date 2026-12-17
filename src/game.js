@@ -1730,8 +1730,12 @@ class PixelFarm {
       this.updateUI();
     }
     this.queuePopups();
+    this.updateUI();
+    this.resize();
+    this.render();
     sdk.gameReady(); // сообщаем Яндексу, что игра загружена и можно играть
-    sdk.gameplayStart(); // и что геймплей начался
+    document.getElementById('game-wrapper').inert = false;
+    if (!document.hidden) sdk.gameplayStart();
 
     // Проверка экрана «Игра пройдена»: открой игру с адресом вида http://127.0.0.1:5500/?win (перед релизом убрать)
     if (DEV_TOOLS && (window.location.search || '').includes('win')) setTimeout(() => this.startWin(), 800);
@@ -1756,6 +1760,7 @@ class PixelFarm {
     window.addEventListener('pagehide', () => this.saveGame());
     document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+    this.lastTime = performance.now();
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -2334,6 +2339,18 @@ class PixelFarm {
   }
 
   setupUI() {
+    const seedBar = document.getElementById('seedBar');
+    seedBar.addEventListener('wheel', (event) => {
+      if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+          seedBar.scrollWidth <= seedBar.clientWidth ||
+          getComputedStyle(seedBar).overflowX !== 'auto') return;
+
+      const scale = event.deltaMode === 1 ? 16
+        : event.deltaMode === 2 ? seedBar.clientWidth : 1;
+      event.preventDefault();
+      seedBar.scrollLeft += event.deltaY * scale;
+    }, { passive: false });
+
     // Значки на кнопках: магазин и настройки
     [['shopBtn', 'cart'], ['settingsBtn', 'gear']].forEach(([id, name]) => {
       const el = document.getElementById(id);
@@ -2977,16 +2994,22 @@ class PixelFarm {
     this.fullscreenAdElapsed = 0;
     this.adBusy = true;
     this.adRefresh();
+    const status = document.getElementById('fullscreenAdStatus');
     let finished = false;
     const finish = () => {
       if (finished) return;
       finished = true;
       this.adBusy = false;
+      status.hidden = true;
       this.resumeAfterAd();
       this.adRefresh();
     };
     sdk.showFullscreenAd({
-      onOpen: () => { if (!finished) this.pauseForAd(); },
+      onOpen: () => {
+        if (finished) return;
+        status.hidden = false;
+        this.pauseForAd();
+      },
       onClose: finish,
       onError: finish,
     });
@@ -6841,11 +6864,18 @@ function installGuide(PF) {
   };
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+function startFarm() {
   installExtras(PixelFarm);
   installSecrets(PixelFarm);
   installDecor(PixelFarm);
   installFruitIcons(PixelFarm);
   installGuide(PixelFarm);
   window.pixelFarm = new PixelFarm();
-});
+}
+
+// Выбор языка ждёт SDK и может завершиться уже после DOMContentLoaded.
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', startFarm, { once: true });
+} else {
+  startFarm();
+}
